@@ -115,25 +115,28 @@ function clampAll(room) {
 }
 
 function problems(room = R(), variant = V(room)) {
-  const out = [], bad = new Set();
+  const lijst = [], bad = new Set();
+  /* elke melding weet waar hij over gaat, zodat je er in de tekening naartoe kunt */
+  const meld = (tekst, ...its) => { if (!lijst.some(m => m.tekst === tekst)) lijst.push({ tekst, id: its[0].id, p: [its.reduce((s, i) => s + i.cx, 0) / its.length, its.reduce((s, i) => s + i.cy, 0) / its.length] }); };
   const items = variant.items.map(it => ({ it, poly: itemPoly(it) }));
   const solid = items.filter(x => isObstacle(x.it));
   for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++)
-    if (sat(solid[i].poly, solid[j].poly)) { bad.add(solid[i].it.id); bad.add(solid[j].it.id); out.push(`${solid[i].it.naam} en ${solid[j].it.naam} overlappen.`); }
-  room.openingen.filter(o => o.type === "deur").forEach(o => { const dp = deurZwaai(room, o); if (dp) solid.forEach(x => { if (sat(x.poly, dp)) { bad.add(x.it.id); out.push(`${x.it.naam} staat in de draaicirkel van de deur.`); } }); });
+    if (sat(solid[i].poly, solid[j].poly)) { bad.add(solid[i].it.id); bad.add(solid[j].it.id); meld(`${solid[i].it.naam} en ${solid[j].it.naam} overlappen.`, solid[i].it, solid[j].it); }
+  room.openingen.filter(o => o.type === "deur").forEach(o => { const dp = deurZwaai(room, o); if (dp) solid.forEach(x => { if (sat(x.poly, dp)) { bad.add(x.it.id); meld(`${x.it.naam} staat in de draaicirkel van de deur.`, x.it); } }); });
   room.vastePunten.forEach(v => {
     if (v.type === "radiator") {
       const g = vpGeom(room, v); const zone = [g.p0, g.p1, add(g.p1, g.w.n, 40), add(g.p0, g.w.n, 40)];
-      solid.forEach(x => { if (sat(x.poly, zone)) { bad.add(x.it.id); out.push(`${x.it.naam} staat voor de radiator; dat kost warmte.`); } });
+      solid.forEach(x => { if (sat(x.poly, zone)) { bad.add(x.it.id); meld(`${x.it.naam} staat voor de radiator; dat kost warmte.`, x.it); } });
     }
-    if (v.type === "kolom") { const kp = vpPoly(room, v); solid.forEach(x => { if (sat(x.poly, kp)) { bad.add(x.it.id); out.push(`${x.it.naam} overlapt met ${v.naam || "de kolom"}.`); } }); }
+    if (v.type === "kolom") { const kp = vpPoly(room, v); solid.forEach(x => { if (sat(x.poly, kp)) { bad.add(x.it.id); meld(`${x.it.naam} overlapt met ${v.naam || "de kolom"}.`, x.it); } }); }
   });
   items.forEach(x => {
-    if (!binnenKamer(room, x.it)) { bad.add(x.it.id); out.push(`${x.it.naam} steekt buiten de kamer.`); }
+    if (!binnenKamer(room, x.it)) { bad.add(x.it.id); meld(`${x.it.naam} steekt buiten de kamer.`, x.it); }
   });
   const { smalle, knel } = looproutes(room, variant);
-  [...smalle, ...knel].forEach(x => out.push(x.tekst));
-  return { out: [...new Set(out)], bad, smalle, knel };
+  smalle.forEach(x => lijst.push({ tekst: x.tekst, id: x.ids[0], p: [(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2] }));
+  knel.forEach(x => lijst.push({ tekst: x.tekst, id: null, p: x.p || x.doel }));
+  return { out: [...new Set(lijst.map(m => m.tekst))], lijst, bad, smalle, knel };
 }
 function clearances(room, variant, it) {
   const f = aabb(itemPoly(it)); const mx = (f.x0 + f.x1) / 2, my = (f.y0 + f.y1) / 2;

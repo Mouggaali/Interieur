@@ -31,7 +31,7 @@ function lightStats(room = R(), v = V(room), roomId = cur) {
   const area = areaM2(room); const lumen = lamps.reduce((s, l) => s + (Number(l.lumen) || 0), 0);
   const target = Math.round(area * (LUMEN_M2[kamer(roomId)?.soort] || 150));
   const out = [];
-  if (!lamps.length) out.push("Er staan nog geen lampen in deze kamer. Kies links onder Lampen.");
+  if (!lamps.length) out.push("Er staan nog geen lampen in deze kamer. Kies een lamp uit de lijst.");
   else {
     if (lumen < target * 0.7) out.push(`Totaal ${lumen} lumen is weinig voor ${area.toFixed(1).replace(".", ",")} m²; richtwaarde ongeveer ${target} lumen (schatting).`);
     if (n && dark / n > 0.3) out.push(`Ongeveer ${Math.round(dark / n * 100)}% van de vloer krijgt weinig licht (onder 50 lux, schatting). Zie de donkere vlakken.`);
@@ -67,8 +67,9 @@ function drawLight(g, room, v, key, fs) {
 }
 function renderLightPanel() {
   const st = lightStats();
-  put(h("h2", { text: "Lichtplan" }),
-    h("p", { class: "hint", text: "Zet lampen neer uit de lijst links (Lampen). Gele gloed is algemeen licht, oranje sfeerlicht, blauw werklicht. Donkere vlakken krijgen weinig licht. Alle lux- en lumenwaarden zijn grove schattingen." }),
+  put(h("h2", { text: "Licht" }),
+    h("p", { class: "hint", text: "Gele gloed is algemeen licht, oranje sfeerlicht, blauw werklicht. Donkere vlakken krijgen weinig licht. Alle lux- en lumenwaarden zijn grove schattingen." }),
+    h("div", { class: "tegels" }, LIB.find(c => c.cat === "Lampen").items.map((def, _, alle) => libTegel(def, alle))),
     h("dl", { class: "light-stats" },
       h("dt", { text: "Lampen" }), h("dd", { text: String(st.lamps.length) }),
       h("dt", { text: "Totaal lumen" }), h("dd", { text: String(st.lumen) }),

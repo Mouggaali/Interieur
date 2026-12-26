@@ -7,6 +7,8 @@ const state = {}; ROOMS.forEach(r => state[r.id] = fresh());
 let huis = { budgetMin: 0, budgetMax: 0, eigen: [], profiel: {} };
 const kamer = (id = cur) => ROOMS.find(r => r.id === id);
 let cur = "woonkamer", sel = null, mode = "in", panel = "auto", comparing = false;
+/* scherm: "huis" (overzicht) of "teken"; taak bepaalt het linkerpaneel; is3d is alleen een andere blik op dezelfde kamer. */
+let scherm = "huis", taak = "meubels", is3d = false;
 let db = null, sample = null, downloads = null, readOnly = false;
 const dirty = {}, timers = {}, chains = {}, lastLocal = {}, hist = {}, views = {};
 let dragging = null, adviceCtl = null, adviceLive = null;
@@ -39,7 +41,13 @@ function migrate(d) {
 /* =========================================================
    Opslaan en geschiedenis
    ========================================================= */
-function setStatus(t, bad) { document.getElementById("status-text").textContent = t; document.getElementById("status").classList.toggle("bad", !!bad); }
+let versTimer = null;
+function setStatus(t, bad) {
+  const s = document.getElementById("status"); document.getElementById("status-text").textContent = t; s.classList.toggle("bad", !!bad);
+  /* op een telefoon verschijnt een bericht kort; gewoon opslaan blijft stil */
+  const stil = !bad && (t === "Wijzigingen…" || t === opgeslagen()); if (stil && s.classList.contains("vers")) return;
+  s.classList.toggle("vers", !stil); clearTimeout(versTimer); if (!stil) versTimer = setTimeout(() => s.classList.remove("vers"), bad ? 6000 : 3000);
+}
 function resetHist(id) { hist[id] = { s: [JSON.stringify(state[id])], i: 0 }; updUndo(); }
 function commit() {
   const h = hist[cur] || (hist[cur] = { s: [], i: -1 }); const s = JSON.stringify(R());

@@ -2,25 +2,15 @@
    Hoofdtekening en panelen
    ========================================================= */
 function draw() {
-  if (mode === "3d") draw3d();
+  if (scherm === "huis") { renderKop(); renderHuis(); return; }
+  /* eerst de panelen: hun plek bepaalt hoeveel ruimte de tekening heeft */
+  renderKop(); renderProps(); renderStappen(); updUndo();
+  vel.toggleAttribute("hidden", is3d || !!elev); vel.style.display = is3d || elev ? "none" : "";
+  if (is3d) draw3d();
   else if (elev) drawElev();
-  if (mode !== "3d" && !elev) { applyView(); const o = render(layer, R(), V(), { interactive: true, px: pxUnit(), key: "main", light: mode === "licht" }); WALL = o.wall; }
-  updateBar(); renderVariants(); renderProps(); updUndo();
+  else { applyView(); const o = render(layer, R(), V(), { interactive: true, px: pxUnit(), key: "main", light: mode === "licht" }); WALL = o.wall; }
+  plaatsSnel(); toonSelectie();
   if (comparing) renderCompare();
-}
-function updateBar() {
-  const r = R(), bb = bbox(r), v = V();
-  document.getElementById("dims").innerHTML = `Buitenmaat <b>${Math.round(bb.w)} × ${Math.round(bb.h)} cm</b> · hoogte <b>${Number(r.hoogte) || "?"} cm</b>`;
-  const price = variantPrice(v);
-  document.getElementById("area").innerHTML = `<b>${areaM2(r).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} m²</b> · ${v.items.length} meubel${v.items.length === 1 ? "" : "s"}${price ? ` · <b>${euro(price)}</b>` : ""}`;
-  renderStappen();
-  document.getElementById("mode-in").setAttribute("aria-pressed", String(mode === "in"));
-  document.getElementById("mode-vorm").setAttribute("aria-pressed", String(mode === "vorm"));
-  document.getElementById("mode-licht").setAttribute("aria-pressed", String(mode === "licht"));
-  document.getElementById("mode-3d").setAttribute("aria-pressed", String(mode === "3d"));
-  document.getElementById("measure").setAttribute("aria-pressed", String(measuring));
-  document.getElementById("measure").disabled = mode === "3d" || !!elev;
-  ["zoom-in", "zoom-out", "zoom-fit"].forEach(id => document.getElementById(id).disabled = mode === "3d" || !!elev);
 }
 /* Korte startroute: maten, ramen en deuren, meubels. Verdwijnt als alles klaar is of als je hem sluit. */
 const stappenDicht = new Set(); let stappenKey = null;
@@ -28,11 +18,11 @@ function renderStappen() {
   const r = R(), box = document.getElementById("banner"), klaar = [!r.voorbeeld, r.openingen.some(o => o.type === "deur"), V().items.length > 0];
   box.hidden = stappenDicht.has(cur) || klaar.every(Boolean);
   /* alleen opnieuw opbouwen bij verandering, anders kan een klik verloren gaan */
-  const key = cur + klaar; if (key === stappenKey) return; stappenKey = key;
-  const nu = klaar.indexOf(false), stap = (i, tekst, naar) => h("button", { class: "stap" + (klaar[i] ? " klaar" : i === nu ? " nu" : ""), type: "button", "aria-current": i === nu ? "step" : null, onclick: naar }, h("span", { text: klaar[i] ? "✓" : String(i + 1) }), tekst);
-  const vorm = id => () => { setMode("vorm"); const el = document.getElementById(id); el?.scrollIntoView({ block: "nearest" }); el?.focus(); };
-  box.replaceChildren(stap(0, "Vul je maten in", vorm("p-L")), stap(1, "Zet ramen en deuren", vorm("p-add-deur")), stap(2, "Kies meubels", () => { setMode("in"); const z = document.getElementById("lib-zoek"); z.scrollIntoView({ block: "nearest" }); z.focus(); }),
-    h("button", { class: "stap sluit", type: "button", "aria-label": "Stappen verbergen", title: "Stappen verbergen", text: "×", onclick: () => { stappenDicht.add(cur); draw(); } }));
+  const key = cur + klaar;  if (key === stappenKey) return; stappenKey = key;
+  const nu = klaar.indexOf(false), stap = (i, tekst, naar) => h("button", { class: "stap" + (klaar[i] ? " klaar" : i === nu ? " nu" : ""), type: "button", "aria-current": i === nu ? "step" : null, onclick: naar }, h("span", { text: klaar[i] ? "✓" : String(i + 1) }), h("div", { class: "tk", text: tekst }));
+  const naar = (t, id) => () => { setTaak(t); const el = document.getElementById(id); el?.scrollIntoView({ block: "nearest" }); if (!smalScherm()) el?.focus(); };
+  box.replaceChildren(stap(0, "Vul je maten in", naar("kamer", "p-L")), stap(1, "Zet ramen en deuren", naar("kamer", "p-add-deur")), stap(2, "Kies meubels", naar("meubels", "lib-zoek")),
+    h("button", { class: "stap weg", type: "button", "aria-label": "Stappen verbergen", title: "Stappen verbergen", text: "×", onclick: () => { stappenDicht.add(cur); draw(); } }));
 }
 function h(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -58,8 +48,9 @@ function swatches(list, value, onset, allowNone) {
   list.forEach(([n, c]) => box.append(h("button", { class: "sw", type: "button", title: n, "aria-label": n, "aria-pressed": String(value === c), style: `background:${c}`, onclick: () => onset(c) })));
   return box;
 }
-const props = document.getElementById("props");
-const put = (...n) => props.append(...n.filter(x => x != null && x !== false));
+const props = document.getElementById("props"), taakpaneel = document.getElementById("taakpaneel");
+let doel = props;
+const put = (...n) => doel.append(...n.filter(x => x != null && x !== false));
 function findSel() {
   if (!sel) return null; const r = R();
   if (sel.kind === "item") return V().items.find(i => i.id === sel.id);
@@ -69,47 +60,24 @@ function findSel() {
   if (sel.kind === "wobj") return (r.wandObjecten || []).find(o => o.id === sel.id);
   return null;
 }
-const done = () => h("button", { class: "btn", type: "button", text: "Klaar", onclick: () => { sel = null; draw(); } });
 
+/* Links het paneel van de taak, rechts alleen iets bij een selectie of een gekozen onderdeel. */
 function renderProps() {
-  const keep = document.activeElement && props.contains(document.activeElement) ? document.activeElement.id : null;
-  props.replaceChildren();
-  if (dragging && dragging.light) { props.append(h("p", { class: "hint", text: "Bezig met slepen…" })); return; }
-  const r = R(), v = V(); const obj = findSel(); if (sel && !obj) sel = null;
-  if (panel === "budget") renderBudget();
-  else if (panel === "bestand") renderBestand();
-  else if (panel === "profiel") renderProfiel();
-  else if (mode === "3d") render3dPanel();
-  else if (elev) renderElevPanel();
-  else if (measuring) renderMeasurePanel();
-  else if (sel && sel.kind === "item") renderItemPanel(obj);
-  else if (sel && sel.kind === "op") renderOpPanel(obj);
-  else if (sel && sel.kind === "vp") renderVpPanel(obj);
-  else if (sel && sel.kind === "wall") renderWallPanel(obj);
-  else if (mode === "vorm") renderRoomPanel();
-  else if (mode === "licht") renderLightPanel();
-  else renderOverview();
-  if (keep) document.getElementById(keep)?.focus();
+  if (scherm === "huis" && panel !== "bestand") return;
+  const act = document.activeElement, keep = act && act.id && (props.contains(act) || taakpaneel.contains(act)) ? act.id : null;
+  const obj = findSel(); if (sel && !obj) sel = null;
+  const vul = (el, f) => { const y = el.scrollTop; el.replaceChildren(); doel = el; f(); el.scrollTop = y; };
+  const links = { kamer: renderRoomPanel, licht: renderLightPanel, muren: () => renderElevPanel(null), lijst: renderBudget }[taak];
+  document.getElementById("lib-blok").hidden = !!links; taakpaneel.hidden = !links;
+  if (links && dragging?.kind !== "lib") vul(taakpaneel, links);
+  const rechts = panel === "bestand" ? renderBestand : panel === "profiel" ? renderProfiel : panel === "meldingen" ? renderMeldingen : panel === "eigen" ? () => {} : measuring ? renderMeasurePanel
+    : !sel ? null : { item: () => renderItemPanel(obj), op: () => renderOpPanel(obj), vp: () => renderVpPanel(obj), wall: () => renderWallPanel(obj), wobj: () => elev && renderElevPanel(obj) }[sel.kind];
+  /* het formulier voor een eigen meubel laten staan zolang het open is */
+  if (panel !== "eigen") { const wie = panel + (sel ? sel.kind + (sel.id ?? sel.i) : ""); if (props.dataset.wie !== wie) { props.scrollTop = 0; props.dataset.wie = wie; } if (rechts) vul(props, rechts); else props.replaceChildren(); }
+  toonPanelen(!!rechts);
+  if (keep && document.activeElement?.id !== keep) document.getElementById(keep)?.focus();
 }
 
-function renderOverview() {
-  const r = R(), v = V(); const { out } = problems();
-  const nm = h("input", { id: "p-vnaam", type: "text", value: v.naam });
-  nm.addEventListener("change", () => { v.naam = nm.value.trim() || v.naam; save(); draw(); });
-  put(h("h2", { text: kamer().label }),
-    h("div", { class: "field" }, h("label", { for: "p-vnaam", text: "Naam van deze variant" }), nm),
-    h("div", { class: "btns" },
-      h("button", { class: "btn sm", type: "button", text: "Dupliceer variant", onclick: () => addVariant(true) }),
-      R().varianten.length > 1 ? h("button", { class: "btn sm danger", type: "button", text: "Wis variant", onclick: removeVariant }) : null,
-      h("button", { class: "btn sm", type: "button", text: "Budget en winkellijst", onclick: () => { panel = "budget"; draw(); } })),
-    h("h3", { text: "Meubels" }),
-    v.items.length ? h("div", { class: "list" }, v.items.map(i => h("button", { type: "button", onclick: () => { sel = { kind: "item", id: i.id }; draw(); } }, i.naam, h("span", { text: `${i.w}×${i.d}${i.prijs ? " · " + euro(i.prijs) : ""}` })))) : h("p", { class: "empty", text: "Kies een meubel uit de lijst, of sleep het naar de kamer." }),
-    v.items.length && !r.openingen.some(o => o.type === "deur") ? h("p", { class: "hint", text: "Teken een deur om te controleren of je overal goed bij kunt." }) : null,
-    out.length ? h("h3", { text: "Let op" }) : null,
-    out.length ? h("ul", { class: "warnlist" }, out.map(t => h("li", { text: t }))) : null,
-    renderAdvice(),
-    h("p", { class: "keys" }, "Sneltoetsen: ", h("kbd", { text: "Ctrl+Z" }), " ongedaan, ", h("kbd", { text: "R" }), " draaien, ", h("kbd", { text: "Del" }), " verwijderen, pijltjes schuiven, ", h("kbd", { text: "Alt" }), " bij slepen: niet aan de muur klikken, ", h("kbd", { text: "Esc" }), " loslaten."));
-}
 
 function renderItemPanel(it) {
   put(h("h2", { text: it.naam }),
@@ -131,10 +99,11 @@ function renderItemPanel(it) {
         selectField("p-dim", "Dimbaar", it.dimbaar ? "ja" : "nee", [["ja", "Ja"], ["nee", "Nee"]], x => { it.dimbaar = x === "ja"; save(); draw(); })),
       h("p", { class: "hint", text: "Lumen staat op de verpakking. De standaardwaarde is een schatting. Voor wonen is 2700 K (warm wit) meestal het prettigst." })) : null,
     h("div", { class: "btns" },
-      h("button", { class: "btn sm", type: "button", text: "Draai 90°", onclick: () => rotate(it, 90) }),
-      h("button", { class: "btn sm", type: "button", text: "Dupliceer", onclick: () => duplicate(it) }),
+      /* in 2D staan deze knoppen naast het meubel zelf */
+      is3d ? h("button", { class: "btn sm", type: "button", text: "Draai 90°", onclick: () => rotate(it, 90) }) : null,
+      is3d ? h("button", { class: "btn sm", type: "button", text: "Dupliceer", onclick: () => duplicate(it) }) : null,
       h("button", { class: "btn sm", type: "button", text: "Bewaar bij Mijn meubels", onclick: () => bewaarEigen(it) }),
-      h("button", { class: "btn sm danger", type: "button", text: "Verwijder", onclick: remove })),
+      is3d ? h("button", { class: "btn sm danger", type: "button", text: "Verwijder", onclick: remove }) : null),
     h("p", { class: "hint", text: "Trek aan de hoekjes om het formaat te veranderen, aan het rondje om te draaien (stappen van 15°, met Shift vrij)." }),
     h("h3", { text: "Kleur" }),
     swatches(PALET, it.kleur, c => { it.kleur = c; save(); draw(); }, true),
@@ -145,8 +114,7 @@ function renderItemPanel(it) {
     textField("p-winkel", "Winkel of zoekterm", it.winkel, x => { it.winkel = x; save(); }),
     textField("p-link", "Link", it.link, x => { it.link = x; save(); }, "url", "https://"),
     it.link && /^https?:\/\//.test(it.link) ? h("a", { href: it.link, target: "_blank", rel: "noopener", class: "hint", text: "Open link" }) : null,
-    h("p", { class: "hint", text: "De stippellijnen tonen de vrije ruimte. Onder 80 cm wordt het oranje: prima tussen bank en salontafel, te krap als je erlangs moet lopen." }),
-    done());
+    h("p", { class: "hint", text: "De stippellijnen tonen de vrije ruimte. Onder 80 cm wordt het oranje: prima tussen bank en salontafel, te krap als je erlangs moet lopen." }));
 }
 
 function wallOptions() { return walls(R()).map(w => [String(w.i), `Muur ${wallName(w.i)} (${Math.round(w.len)} cm)`]); }
@@ -164,7 +132,7 @@ function renderOpPanel(op) {
     h("p", { class: "hint", text: "Elke muur loopt met de klok mee; het begin is de hoek waar de letter vandaan telt. Slepen kan ook, ook naar een andere muur." }),
     op.type === "deur" ? selectField("p-open", "Soort deur", deurOpen(op), Object.entries(DEUR), x => { op.open = x; fitView(); save(); draw(); }) : null,
     op.type === "deur" && deurOpen(op) !== "open" ? h("button", { class: "btn sm", type: "button", text: deurOpen(op) === "schuif" ? "Schuift andere kant op" : "Scharnier andere kant", onclick: () => { op.draai = op.draai === "R" ? "L" : "R"; save(); draw(); } }) : null,
-    h("div", { class: "btns" }, h("button", { class: "btn sm danger", type: "button", text: "Verwijder", onclick: remove }), done()));
+    h("div", { class: "btns" }, h("button", { class: "btn sm danger", type: "button", text: "Verwijder", onclick: remove })));
 }
 function renderVpPanel(vp) {
   const r = R(), def = VP[vp.type];
@@ -178,7 +146,7 @@ function renderVpPanel(vp) {
     vp.type === "kolom" ? h("div", { class: "row" },
       numField("p-kw", "Breedte", vp.w, x => { vp.w = x; save(); draw(); }),
       numField("p-kd", "Diepte", vp.d, x => { vp.d = x; save(); draw(); })) : null,
-    h("div", { class: "btns" }, h("button", { class: "btn sm danger", type: "button", text: "Verwijder", onclick: remove }), done()));
+    h("div", { class: "btns" }, h("button", { class: "btn sm danger", type: "button", text: "Verwijder", onclick: remove })));
 }
 function renderWallPanel(w) {
   put(h("h2", { text: `Muur ${wallName(w.i)}` }),
@@ -187,17 +155,17 @@ function renderWallPanel(w) {
     h("div", { class: "btns" },
       h("button", { class: "btn sm", type: "button", text: "Uitbouw maken", onclick: () => splitWall(w.i, 1) }),
       h("button", { class: "btn sm", type: "button", text: "Inham maken", onclick: () => splitWall(w.i, -1) }),
-      h("button", { class: "btn sm primary", type: "button", text: "Wandaanzicht", onclick: () => { elev = { i: w.i }; sel = null; measuring = false; draw(); } })),
-    done());
+      h("button", { class: "btn sm primary", type: "button", text: "Wandaanzicht", onclick: () => setTaak("muren", w.i) })));
 }
 let wisVraag = null;
 function renderRoomPanel() {
   const r = R(), bb = bbox(r);
   const tpl = (name, f) => h("button", { class: "btn sm", type: "button", text: name, onclick: () => { r.vorm = f(snap(bb.w), snap(bb.h)); clampAll(r); fitAll(r); r.voorbeeld = false; fitView(); save(); draw(); } });
   const k = kamer();
-  put(h("h2", { text: "Kamer en muren" }),
+  put(h("h2", { text: "Kamer" }),
+    h("p", { class: "hint", text: `${Math.round(bb.w)} × ${Math.round(bb.h)} cm, ${areaM2(r).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} m²` }),
     h("div", { class: "row" },
-      textField("p-knaam", "Naam van de kamer", k.label, x => { k.label = x || k.label; saveHuis(); renderTabs(); draw(); }),
+      textField("p-knaam", "Naam van de kamer", k.label, x => { k.label = x || k.label; saveHuis(); draw(); }),
       selectField("p-ksoort", "Soort kamer", k.soort || "anders", Object.entries(KAMERSOORT), x => { k.soort = x; saveHuis(); draw(); })),
     h("h3", { text: "Vorm" }),
     h("div", { class: "btns" },
@@ -212,7 +180,6 @@ function renderRoomPanel() {
     h("div", { class: "row" },
       numField("p-H", "Plafondhoogte", r.hoogte || 260, x => { r.hoogte = x; save(); draw(); }),
       selectField("p-wind", "Ramen op het", r.windrichting || "", WINDDIR, x => { r.windrichting = x; save(); })),
-    h("button", { class: "btn sm", type: "button", text: "Wandaanzicht bekijken", onclick: () => { elev = { i: 0 }; sel = null; measuring = false; draw(); } }),
     renderOnderlaagSection(),
     h("h3", { text: "Vloerkleur" }),
     swatches(VLOER, r.vloer, c => { r.vloer = c; save(); draw(); }, true),
@@ -224,7 +191,8 @@ function renderRoomPanel() {
     h("h3", { text: "Vaste punten" }),
     h("div", { class: "btns" }, Object.entries(VP).map(([t, d]) => h("button", { class: "btn sm", type: "button", text: "+ " + d.naam, onclick: () => addVp(t) }))),
     r.vastePunten.length ? h("div", { class: "list" }, r.vastePunten.map(o => h("button", { type: "button", onclick: () => { sel = { kind: "vp", id: o.id }; draw(); } }, o.naam || VP[o.type].naam, h("span", { text: VP[o.type].wall ? `muur ${wallName(o.wand)}` : "plafond/vloer" })))) : null,
-    h("p", { class: "hint", text: "Klik op een muur om hem te kiezen. In deze modus kun je geen meubels verschuiven; daarvoor ga je terug naar Inrichten." }),
+    h("p", { class: "hint", text: "Klik op een muur om hem te kiezen. Meubels verschuif je bij Meubels." }),
+    h("div", { class: "legend" }, [["glass", "Raam"], ["accent", "Deur en draaicirkel"], ["rad", "Radiator"], ["warn", "Melding of smalle doorgang"]].map(([k, t]) => h("span", {}, h("i", { style: `background:var(--${k})` }), t)), h("span", { text: "Eén vakje is 50 cm" })),
     ROOMS.length > 1 ? (wisVraag === cur ? h("div", { class: "field" },
       h("p", { class: "hint", text: `${k.label} verwijderen, met alle varianten? Dit kun je niet ongedaan maken.` }),
       h("div", { class: "btns" }, h("button", { class: "btn sm danger", type: "button", text: "Ja, verwijder", onclick: () => { wisVraag = null; removeRoom(cur); } }), h("button", { class: "btn sm", type: "button", text: "Annuleren", onclick: () => { wisVraag = null; draw(); } }))) :
@@ -237,10 +205,10 @@ function renderBudget() {
   const bar = h("div", { class: "budgetbar" }, h("div", { class: "fill" + (huis.budgetMax && total > max ? " over" : ""), style: `width:${Math.min(100, total / max * 100)}%` }), huis.budgetMin ? h("div", { class: "min", style: `left:${Math.min(100, huis.budgetMin / max * 100)}%` }) : null);
   const v = V();
   const table = h("table", { class: "money" }, h("thead", {}, h("tr", {}, h("th", { text: "Meubel" }), h("th", { class: "num", text: "Prijs" }))),
-    h("tbody", {}, v.items.filter(i => !i.prioriteit || i.prioriteit !== "heb ik").map(it => {
+    h("tbody", {}, v.items.map(it => {
       const inp = h("input", { type: "number", min: "0", value: it.prijs ?? "", id: "bp-" + it.id, "aria-label": `Prijs ${it.naam}` });
       inp.addEventListener("change", () => { it.prijs = inp.value === "" ? "" : Number(inp.value); save(); draw(); });
-      return h("tr", {}, h("td", { text: it.naam + (it.prioriteit === "later" ? " (later)" : "") }), h("td", { class: "num" }, inp));
+      return h("tr", {}, h("td", {}, h("button", { type: "button", text: it.naam + (it.prioriteit === "later" ? " (later)" : it.prioriteit === "heb ik" ? " (heb ik al)" : ""), onclick: () => { sel = { kind: "item", id: it.id }; panel = "auto"; bladLaag(); draw(); } })), h("td", { class: "num" }, inp));
     })));
   put(h("h2", { text: "Budget en winkellijst" }),
     h("div", { class: "row" },
@@ -253,8 +221,7 @@ function renderBudget() {
     h("h3", { text: `Prijzen ${kamer().label.toLowerCase()} · ${v.naam}` }),
     v.items.length ? table : h("p", { class: "empty", text: "Nog geen meubels in deze variant." }),
     h("div", { class: "btns" },
-      h("button", { class: "btn sm primary", type: "button", text: "Winkellijst downloaden (CSV)", onclick: exportCsv }),
-      h("button", { class: "btn sm", type: "button", text: "Terug", onclick: () => { panel = "auto"; draw(); } })));
+      h("button", { class: "btn sm primary", type: "button", text: "Winkellijst downloaden (CSV)", onclick: exportCsv })));
 }
 
 /* ---------- over het huis ---------- */
@@ -262,8 +229,7 @@ function renderProfiel() {
   const p = huis.profiel || (huis.profiel = {});
   put(h("h2", { text: "Over je huis" }),
     h("p", { class: "hint", text: "Dit gaat mee als je Claude om advies vraagt, samen met je budget. Alles is optioneel. Het staat bij je plattegronden opgeslagen, niet in de code van de site." }),
-    PROFIEL.map(([k, label, vb]) => textField("pr-" + k, label, p[k], x => { p[k] = x.slice(0, 300); saveHuis(); }, "text", vb)),
-    h("button", { class: "btn sm", type: "button", text: "Terug", onclick: () => { panel = "auto"; draw(); } }));
+    PROFIEL.map(([k, label, vb]) => textField("pr-" + k, label, p[k], x => { p[k] = x.slice(0, 300); saveHuis(); }, "text", vb)));
 }
 function profielTekst() {
   const p = huis.profiel || {}, uit = PROFIEL.filter(([k]) => p[k]).map(([k, label]) => `${label} ${p[k]}.`);
@@ -340,12 +306,6 @@ Schrijf in het Nederlands, direct en concreet, maximaal 300 woorden, met precies
 }
 
 /* ---------- varianten ---------- */
-function renderVariants() {
-  const box = document.getElementById("variants"); box.replaceChildren();
-  R().varianten.forEach(v => box.append(h("button", { class: "vchip", type: "button", "aria-pressed": String(v.id === R().actief && !comparing), title: v.naam, text: v.naam.replace(/^Variant\s+/i, ""), onclick: () => { R().actief = v.id; comparing = false; sel = null; save(); draw(); } })));
-  if (R().varianten.length < 6) box.append(h("button", { class: "vchip", type: "button", title: "Nieuwe variant (kopie van de huidige)", text: "+", onclick: () => addVariant(true) }));
-  if (R().varianten.length > 1) box.append(h("button", { class: "vchip", type: "button", "aria-pressed": String(comparing), text: "Vergelijk", onclick: () => { comparing = !comparing; showCompare(); } }));
-}
 function addVariant(copy) {
   const r = R(); const used = new Set(r.varianten.map(v => v.naam)); let k = 0; let name; do { name = "Variant " + String.fromCharCode(65 + k++); } while (used.has(name));
   const nv = { id: uid(), naam: name, items: copy ? V().items.map(i => ({ ...i, id: uid() })) : [] };
@@ -357,18 +317,21 @@ function removeVariant() {
   setStatus("Variant gewist. Ongedaan maken kan met Ctrl+Z.");
 }
 function showCompare() {
-  svg.toggleAttribute("hidden", comparing); document.getElementById("compare").hidden = !comparing;
-  if (comparing) { sel = null; } draw();
+  document.getElementById("vergelijk").hidden = !comparing; if (comparing) sel = null;
+  zetScherm(comparing ? "vergelijk" : "teken"); draw();
+}
+function schets(room, v, key) {
+  const bb = bbox(room), pad = Math.max(24, Math.max(bb.w, bb.h) * 0.04, buitenRuimte(room));
+  const s = S("svg", { viewBox: `${bb.x0 - pad} ${bb.y0 - pad} ${bb.w + 2 * pad} ${bb.h + 2 * pad}`, role: "img", "aria-label": `Schets ${v.naam}` }), g = S("g");
+  s.append(g); render(g, room, v, { interactive: false, labels: false, key, onderlaag: false }); return { s, w: bb.w + 2 * pad, h: bb.h + 2 * pad };
 }
 function renderCompare() {
-  const box = document.getElementById("compare"); box.replaceChildren(); const r = R(); const bb = bbox(r); const pad = Math.max(40, Math.max(bb.w, bb.h) * 0.08, buitenRuimte(r));
+  const box = document.getElementById("compare"), r = R(); box.replaceChildren();
   r.varianten.forEach(v => {
-    const s = S("svg", { viewBox: `${bb.x0 - pad} ${bb.y0 - pad} ${bb.w + 2 * pad} ${bb.h + 2 * pad}`, role: "img", "aria-label": `Schets ${v.naam}` });
-    const g = S("g"); s.append(g); render(g, r, v, { interactive: false, labels: false, key: "cmp" + v.id, onderlaag: false });
     const pr = problems(r, v).out.length;
-    box.append(h("div", { class: "vcard" + (v.id === r.actief ? " on" : "") }, h("strong", { text: v.naam }), s,
-      h("dl", { class: "stats" }, h("dt", { text: "Meubels" }), h("dd", { text: String(v.items.length) }), h("dt", { text: "Meldingen" }), h("dd", { text: String(pr), style: pr ? "color:var(--warn)" : "" }), h("dt", { text: "Prijs" }), h("dd", { text: euro(variantPrice(v)) }), h("dt", { text: "Advies" }), h("dd", { text: v.advies ? "ja" : "nee" })),
-      h("button", { class: "btn sm", type: "button", text: "Open deze variant", onclick: () => { r.actief = v.id; comparing = false; save(); showCompare(); } })));
+    box.append(h("div", { class: "vcard" + (v.id === r.actief ? " on" : "") }, h("strong", { text: v.naam }), schets(r, v, "cmp" + v.id).s,
+      h("dl", { class: "stats" }, h("dt", { text: "Meubels" }), h("dd", { text: String(v.items.length) }), h("dt", { text: "Meldingen" }), h("dd", { text: String(pr), style: pr ? "color:var(--warn)" : "" }), h("dt", { text: "Prijs" }), h("dd", { text: euro(variantPrice(v)) })),
+      h("button", { class: "btn", type: "button", text: "Open deze variant", onclick: () => { r.actief = v.id; comparing = false; save(); showCompare(); } })));
   });
 }
 

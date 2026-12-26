@@ -2,9 +2,10 @@
    Aanwijzer: selecteren, slepen, handgrepen, zoomen, schuiven
    ========================================================= */
 function toSvg(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const m = svg.getScreenCTM(); const q = m ? p.matrixTransform(m.inverse()) : { x: 0, y: 0 }; return [q.x, q.y]; }
-function insideSvg(e) { const b = svg.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; }
+/* boven de tekening, dus niet boven het paneel waar het meubel vandaan komt */
+function insideSvg(e) { const b = document.getElementById("links").getBoundingClientRect(); return !(e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom); }
 
-const smalScherm = () => matchMedia("(max-width: 720px)").matches;
+const smalScherm = () => matchMedia("(max-width: 760px)").matches;
 function hitTest(p, vinger) {
   const r = R(), px = pxUnit(), tol = Math.max(10 * px, WALL * 1.2);
   if (mode === "in" || mode === "licht") {
@@ -43,9 +44,9 @@ svg.addEventListener("pointerdown", e => {
   }
   if (pointers.size > 2) return;
   const p = toSvg(e);
-  if (mode === "3d") return;
+  if (is3d) { const id = raak3d(p); sel = id ? { kind: "item", id } : null; panel = "auto"; bladLaag(); draw(); return; }
   if (elev) {
-    const o = elevHit(p); sel = o ? { kind: "wobj", id: o.id } : null;
+    const o = elevHit(p); sel = o ? { kind: "wobj", id: o.id } : null; panel = "auto"; if (o) bladLaag();
     if (o) { const H = R().hoogte || 260; dragging = { kind: "wobj", id: o.id, off: [p[0] - o.pos, (H - p[1]) - o.z], moved: false, pid: e.pointerId }; }
     draw(); return;
   }
@@ -59,7 +60,7 @@ svg.addEventListener("pointerdown", e => {
     else { const opp = handles(it, 1).find(x => x.kind === "size" && x.sx === -hd.sx && x.sy === -hd.sy).p; dragging = { kind: "size", id: it.id, sx: hd.sx, sy: hd.sy, opp, moved: false, pid: e.pointerId }; }
     return;
   }
-  sel = hit.kind === "wall" ? { kind: "wall", i: hit.i } : { kind: hit.kind, id: hit.id }; panel = "auto";
+  sel = hit.kind === "wall" ? { kind: "wall", i: hit.i } : { kind: hit.kind, id: hit.id }; panel = "auto"; bladLaag();
   if (hit.kind === "item") { const it = findSel(); dragging = { kind: "item", id: it.id, off: [p[0] - it.cx, p[1] - it.cy], moved: false, pid: e.pointerId }; }
   else if (hit.kind === "wall") { const w = walls(R())[hit.i]; dragging = { kind: "wall", i: hit.i, start: p, applied: 0, n: w.n, moved: false, pid: e.pointerId }; }
   else dragging = { kind: hit.kind, id: hit.id, moved: false, pid: e.pointerId };
@@ -68,7 +69,7 @@ svg.addEventListener("pointerdown", e => {
 svg.addEventListener("pointermove", e => {
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.clientX, e.clientY]);
   if (!dragging && mode === "vorm" && trace.tool && !elev) { trace.hover = toSvg(e); applyView(); render(layer, R(), V(), { interactive: true, px: pxUnit(), key: "main" }); return; }
-  if (!dragging && (mode === "3d" || elev || measuring)) { svg.style.cursor = measuring ? "crosshair" : "default"; return; }
+  if (!dragging && (is3d || elev || measuring)) { svg.style.cursor = measuring ? "crosshair" : "default"; return; }
   if (!dragging) {
     if (e.pointerType === "mouse") { const hit = hitTest(toSvg(e)); svg.style.cursor = !hit ? "default" : hit.kind === "handle" ? (hit.hd.kind === "rot" ? "alias" : "nwse-resize") : hit.kind === "wall" ? "move" : "grab"; }
     return;
@@ -136,11 +137,11 @@ function endPointer(e) {
   if (dragging.kind === "pinch") { if (pointers.size === 0) dragging = null; return; }
   if (dragging.pid !== undefined && e.pointerId !== dragging.pid) return;
   const d = dragging; dragging = null; svg.style.cursor = "";
-  if (d.kind === "pan") { if (!d.moved) { sel = null; panel = "auto"; } draw(); return; }
+  if (d.kind === "pan") { if (d.moved) views[cur].auto = false; else { sel = null; panel = "auto"; } draw(); return; }
   if (d.kind === "measure") { draw(); return; }
   if (d.moved) { if (d.kind === "wall") fitAll(); save(); }
   draw();
 }
 svg.addEventListener("pointerup", endPointer); svg.addEventListener("pointercancel", endPointer); svg.addEventListener("lostpointercapture", e => { if (pointers.has(e.pointerId)) endPointer(e); });
-svg.addEventListener("wheel", e => { if (mode === "3d" || elev) return; e.preventDefault(); const p = toSvg(e); zoomAt(Math.exp(e.deltaY * 0.0015), p[0], p[1]); }, { passive: false });
+svg.addEventListener("wheel", e => { if (is3d || elev) return; e.preventDefault(); const p = toSvg(e); zoomAt(Math.exp(e.deltaY * 0.0015), p[0], p[1]); }, { passive: false });
 

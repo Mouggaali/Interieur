@@ -11,11 +11,10 @@ function placeFree(it) {
 function addItem(def, at, noSave) {
   const [type, naam, w, d] = def; const bb = bbox(R());
   const it = { id: uid(), type, naam, w, d, rot: 0, ...(def[4] || {}), cx: at ? at[0] : bb.x0 + bb.w / 2, cy: at ? at[1] : bb.y0 + bb.h / 2 };
-  it.cx = snap(it.cx); it.cy = snap(it.cy); fitInside(it); if (at) klikMuur(R(), it); else placeFree(it);
-  V().items.push(it); sel = { kind: "item", id: it.id }; panel = "auto"; elev = null; measuring = false; if (mode !== "in" && mode !== "licht") mode = type === "lamp" ? "licht" : "in";
+  it.cx = snap(it.cx); it.cy = snap(it.cy); if (smalScherm() && bladStand !== "laag") { bladLaag(); pasOpnieuw(); } fitInside(it); if (at) klikMuur(R(), it); else placeFree(it);
+  V().items.push(it); sel = { kind: "item", id: it.id }; panel = "auto"; measuring = false; if (taak !== "meubels" && taak !== "licht") zetTaak(type === "lamp" ? "licht" : "meubels");
   if (comparing) { comparing = false; showCompare(); }
   draw(); if (!noSave) save();
-  if (!at && smalScherm()) document.querySelector(".canvas").scrollIntoView({ block: "start" });
   return it;
 }
 function rotate(it, deg) { it.rot = (((it.rot || 0) + deg) % 360 + 360) % 360; fitInside(it); save(); draw(); }
@@ -75,7 +74,7 @@ function splitWall(i, dir) {
 function addRoom() {
   if (ROOMS.length >= MAX_KAMERS) return; let k = ROOMS.length + 1; while (ROOMS.some(r => r.label === "Kamer " + k)) k++;
   const r = { id: "k" + uid(), label: "Kamer " + k, soort: "anders" };
-  ROOMS.push(r); state[r.id] = fresh(); saveHuis(); renderTabs(); mode = "vorm"; measuring = false; panel = "auto"; go(r.id);
+  ROOMS.push(r); state[r.id] = fresh(); saveHuis(); zetTaak("kamer"); measuring = false; is3d = false; panel = "auto"; bladStand = "midden"; go(r.id);
   const inp = document.getElementById("p-knaam"); inp?.focus(); inp?.select();
 }
 /* Op claude.ai blijft de opgeslagen tekening in de opslag staan, maar hoort bij geen enkele kamer meer. */
@@ -83,7 +82,7 @@ function removeRoom(id) {
   if (ROOMS.length < 2) return; const i = ROOMS.findIndex(r => r.id === id), naam = ROOMS[i].label;
   ROOMS.splice(i, 1); clearTimeout(timers[id]); [state, dirty, hist, views, onderlaagUrl].forEach(o => delete o[id]);
   if (db?.lokaal) db.doc("plattegrond/" + id).delete();
-  saveHuis(); renderTabs(); mode = "in"; go(ROOMS[Math.max(0, i - 1)].id); setStatus(`${naam} is verwijderd.`);
+  saveHuis(); zetTaak("meubels"); go(ROOMS[Math.max(0, i - 1)].id); toonHuis(); setStatus(`${naam} is verwijderd.`);
 }
 
 /* ---------- eigen meubels ---------- */
@@ -110,7 +109,7 @@ async function offerFile(filename, data) {
   const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); const a = h("a", { href: url, download: filename }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 async function exportPng() {
-  if (mode === "3d" || elev) return exportView();
+  if (is3d || elev) return exportView();
   const r = R(), v = V(), bb = bbox(r); const pad = Math.max(60, Math.max(bb.w, bb.h) * 0.1, buitenRuimte(r));
   const vbw = bb.w + 2 * pad, vbh = bb.h + 2 * pad + pad * 0.8; const scale = 1600 / Math.max(vbw, vbh);
   const s = S("svg", { viewBox: `${bb.x0 - pad} ${bb.y0 - pad * 1.8} ${vbw} ${vbh}`, width: Math.round(vbw * scale), height: Math.round(vbh * scale) });

@@ -12,7 +12,7 @@ function drawMaten(g, room, o, px, fs) {
     [m.a, m.b].forEach(p => g.append(S("line", { x1: p[0] - nrm[0] * 7 * u, y1: p[1] - nrm[1] * 7 * u, x2: p[0] + nrm[0] * 7 * u, y2: p[1] + nrm[1] * 7 * u, stroke: col, "stroke-width": 1.8 * u })));
     const mx = (m.a[0] + m.b[0]) / 2, my = (m.a[1] + m.b[1]) / 2; const t = `${Math.round(L)} cm`; const bw = (7.5 * t.length + 10) * u;
     g.append(S("rect", { x: mx - bw / 2, y: my - 10 * u, width: bw, height: 20 * u, rx: 4 * u, fill: m.temp ? "var(--accent)" : "var(--surface)", stroke: col, "stroke-width": 1.2 * u }));
-    g.append(S("text", { x: mx, y: my, "font-family": "JetBrains Mono, Consolas, monospace", "font-size": 12.5 * u, fill: m.temp ? "var(--surface)" : "var(--fg)", "text-anchor": "middle", "dominant-baseline": "middle" }, t));
+    g.append(S("text", { x: mx, y: my, "font-family": "Inter, Segoe UI, sans-serif", "font-size": 12.5 * u, fill: m.temp ? "var(--surface)" : "var(--fg)", "text-anchor": "middle", "dominant-baseline": "middle" }, t));
   });
 }
 function renderMeasurePanel() {
@@ -50,14 +50,13 @@ function elevProblems(room, i) {
   return [...new Set(out)];
 }
 function drawElev() {
-  const room = R(), v = V(), W = walls(room), w = W[elev.i]; if (!w) { elev = null; return; }
+  const room = R(), v = V(), W = walls(room), w = W[elev.i]; if (!w) { elev = { i: 0 }; return drawElev(); }
   const H = room.hoogte || 260, L = w.len; const pad = Math.max(50, Math.max(L, H) * 0.12);
-  const asp = aspect(); let vw = L + 2 * pad, vh = H + 2 * pad; if (vw / vh < asp) vw = vh * asp; else vh = vw / asp;
-  const vb = { x: L / 2 - vw / 2, y: H / 2 - vh / 2, w: vw, h: vh };
+  exportVak = { x: -pad, y: -pad, w: L + 2 * pad, h: H + 2 * pad }; const vb = pasIn({ x: 0, y: 0, w: L, h: H }, pad);
   svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   hitRect.setAttribute("x", vb.x); hitRect.setAttribute("y", vb.y); hitRect.setAttribute("width", vb.w); hitRect.setAttribute("height", vb.h);
   const g = layer; g.replaceChildren(); const Y = z => H - z; const fs = clamp(Math.max(L, H) / 40, 8, 20); const px = vb.w / (svg.getBoundingClientRect().width || 800);
-  const mono = { "font-family": "JetBrains Mono, Consolas, monospace", "font-size": fs, fill: "var(--muted)", "text-anchor": "middle", "dominant-baseline": "middle" };
+  const mono = { "font-family": "Inter, Segoe UI, sans-serif", "font-size": fs, fill: "var(--muted)", "text-anchor": "middle", "dominant-baseline": "middle" };
   g.append(S("rect", { x: 0, y: 0, width: L, height: H, fill: "var(--floor)", stroke: "var(--fg)", "stroke-width": 3 * px }));
   g.append(S("line", { x1: 0, y1: Y(150), x2: L, y2: Y(150), stroke: "var(--muted)", "stroke-dasharray": `${6 * px} ${5 * px}`, "stroke-width": px }));
   g.append(S("text", { ...mono, x: 4, y: Y(150) - fs * 0.7, "text-anchor": "start", "font-size": fs * 0.75 }, "ooghoogte 150"));
@@ -97,8 +96,9 @@ function addWobj(type) {
   if (type === "gordijn") o.hoogte = Math.max(50, (r.hoogte || 260) - 10);
   r.wandObjecten = r.wandObjecten || []; r.wandObjecten.push(o); sel = { kind: "wobj", id: o.id }; save(); draw();
 }
-function renderElevPanel() {
-  const r = R(); const o = sel && sel.kind === "wobj" ? (r.wandObjecten || []).find(x => x.id === sel.id) : null;
+/* o: het gekozen wandobject (rechts), of niets voor de taak Muren (links) */
+function renderElevPanel(o) {
+  const r = R(); 
   const W = walls(r);
   if (o) {
     const len = W[elev.i].len;
@@ -107,20 +107,19 @@ function renderElevPanel() {
       h("div", { class: "row" }, numField("e-b", "Breedte", o.breedte, x => { o.breedte = Math.min(x, len); o.pos = clamp(o.pos, 0, len - o.breedte); save(); draw(); }), numField("e-h", "Hoogte", o.hoogte, x => { o.hoogte = x; save(); draw(); })),
       h("div", { class: "row" }, numField("e-z", "Onderkant vanaf vloer", o.z, x => { o.z = x; save(); draw(); }, "cm", 0), numField("e-pos", "Vanaf begin muur", Math.round(o.pos), x => { o.pos = clamp(x, 0, len - o.breedte); save(); draw(); }, "cm", 0)),
       h("h3", { text: "Kleur" }), swatches(PALET, o.kleur, c => { o.kleur = c; save(); draw(); }, true),
-      h("div", { class: "btns" }, h("button", { class: "btn sm danger", type: "button", text: "Verwijder", onclick: () => { r.wandObjecten = r.wandObjecten.filter(x => x.id !== o.id); sel = null; save(); draw(); } }), h("button", { class: "btn sm", type: "button", text: "Klaar", onclick: () => { sel = null; draw(); } })));
+      h("div", { class: "btns" }, h("button", { class: "btn sm danger", type: "button", text: "Verwijder", onclick: () => { r.wandObjecten = r.wandObjecten.filter(x => x.id !== o.id); sel = null; save(); draw(); } }) ));
     return;
   }
   const pr = elevProblems(r, elev.i); const near = wallItems(r, V(), elev.i);
-  put(h("h2", { text: `Wandaanzicht muur ${wallName(elev.i)}` }),
+  put(h("h2", { text: `Muur ${wallName(elev.i)}` }),
     h("p", { class: "hint", text: "Je kijkt van binnen de kamer recht tegen de muur aan. Meubels tot 25 cm van de muur staan erop met hun hoogte. Sleep wandobjecten om ze te verplaatsen." }),
     h("h3", { text: "Aan de muur hangen" }),
     h("div", { class: "btns" }, Object.entries(WOBJ).map(([t, d]) => h("button", { class: "btn sm", type: "button", text: "+ " + d.naam, onclick: () => addWobj(t) }))),
     near.length ? h("h3", { text: "Meubels tegen deze muur" }) : null,
-    near.length ? h("div", { class: "list" }, near.map(x => h("button", { type: "button", onclick: () => { elev = null; mode = "in"; sel = { kind: "item", id: x.it.id }; draw(); } }, x.it.naam, h("span", { text: `${itemH(x.it)} cm hoog` })))) : null,
+    near.length ? h("div", { class: "list" }, near.map(x => h("button", { type: "button", onclick: () => { zetTaak("meubels"); sel = { kind: "item", id: x.it.id }; draw(); } }, x.it.naam, h("span", { text: `${itemH(x.it)} cm hoog` })))) : null,
     pr.length ? h("h3", { text: "Let op" }) : null, pr.length ? h("ul", { class: "warnlist" }, pr.map(t => h("li", { text: t }))) : null,
     h("div", { class: "btns" },
       h("button", { class: "btn sm", type: "button", text: "← Vorige muur", onclick: () => { elev.i = (elev.i - 1 + W.length) % W.length; sel = null; draw(); } }),
-      h("button", { class: "btn sm", type: "button", text: "Volgende muur →", onclick: () => { elev.i = (elev.i + 1) % W.length; sel = null; draw(); } })),
-    h("button", { class: "btn sm primary", type: "button", text: "Terug naar plattegrond", onclick: () => { elev = null; sel = null; draw(); } }));
+      h("button", { class: "btn sm", type: "button", text: "Volgende muur →", onclick: () => { elev.i = (elev.i + 1) % W.length; sel = null; draw(); } })));
 }
 

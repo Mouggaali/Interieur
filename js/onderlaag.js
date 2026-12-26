@@ -32,8 +32,7 @@ async function chooseOnderlaag(file) {
 function fitOnderlaag() {
   const r = R(), o = r.onderlaag; if (!o) return; const bb = bbox(r);
   const x0 = Math.min(bb.x0, o.x), y0 = Math.min(bb.y0, o.y), x1 = Math.max(bb.x1, o.x + o.pw * o.cmPerPx), y1 = Math.max(bb.y1, o.y + o.ph * o.cmPerPx);
-  const pad = Math.max(x1 - x0, y1 - y0) * 0.06; let w = x1 - x0 + 2 * pad, hh = y1 - y0 + 2 * pad; const asp = aspect(); if (w / hh < asp) w = hh * asp; else hh = w / asp;
-  views[cur] = { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - hh / 2, w, h: hh };
+  views[cur] = pasIn({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, Math.max(x1 - x0, y1 - y0) * 0.03);
 }
 const orthoSnap = (prev, p) => !prev ? [snap(p[0]), snap(p[1])] : Math.abs(p[0] - prev[0]) >= Math.abs(p[1] - prev[1]) ? [snap(p[0]), prev[1]] : [prev[0], snap(p[1])];
 function closeTrace() {
@@ -117,8 +116,9 @@ function renderOnderlaagSection() {
 }
 
 /* PNG van wat er nu in beeld is (3D of wandaanzicht) */
+let exportVak = null;
 async function exportView() {
-  const vb = svg.getAttribute("viewBox").split(/\s+/).map(Number); const scale = 1600 / Math.max(vb[2], vb[3]);
+  const vb = [exportVak.x, exportVak.y, exportVak.w, exportVak.h]; const scale = 1600 / Math.max(vb[2], vb[3]);
   const s = S("svg", { viewBox: vb.join(" "), width: Math.round(vb[2] * scale), height: Math.round(vb[3] * scale) });
   s.append(S("rect", { x: vb[0], y: vb[1], width: vb[2], height: vb[3], fill: "var(--surface)" })); s.append(layer.cloneNode(true));
   const cs = getComputedStyle(document.documentElement);

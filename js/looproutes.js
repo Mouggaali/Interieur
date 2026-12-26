@@ -97,8 +97,8 @@ function knelpunten(room, items) {
   };
   const start = bijDeur(deuren[0]); if (start < 0) return [];
   const zonder = breedsteRoute(leeg, nx, start), met = breedsteRoute(vol, nx, start);
-  const doelen = blok.filter(b => b.it && ROUTE_DOEL.has(b.it.type) && !isLageTafel(b.it)).map(b => ({ naam: b.it.naam, cellen: b.bij }));
-  deuren.slice(1).forEach((o, i) => { const k = bijDeur(o); if (k >= 0) doelen.push({ naam: `deur ${i + 2}`, cellen: [k] }); });
+  const doelen = blok.filter(b => b.it && ROUTE_DOEL.has(b.it.type) && !isLageTafel(b.it)).map(b => ({ naam: b.it.naam, cellen: b.bij, plek: [b.it.cx, b.it.cy] }));
+  deuren.slice(1).forEach((o, i) => { const k = bijDeur(o); if (k >= 0) doelen.push({ naam: `deur ${i + 2}`, cellen: [k], plek: add(opGeom(room, o).p0, walls(room)[o.wand].d, o.breedte / 2) }); });
   const groepen = new Map();
   doelen.forEach(t => {
     let v = 0, kan = 0, plek = start;
@@ -106,7 +106,7 @@ function knelpunten(room, items) {
     /* de marge vangt de afronding op het raster op; alleen melden als de meubels de oorzaak zijn, niet een smalle kamer of deur */
     if (v >= Math.min(ROUTE, kan) - cel) return;
     if (v < 20) { v = 0; plek = -1; }
-    const g = groepen.get(plek) || { v, namen: [], p: plek < 0 ? null : [bb.x0 + (plek % nx) * cel, bb.y0 + Math.floor(plek / nx) * cel] };
+    const g = groepen.get(plek) || { v, namen: [], doel: t.plek, p: plek < 0 ? null : [bb.x0 + (plek % nx) * cel, bb.y0 + Math.floor(plek / nx) * cel] };
     g.namen.push(t.naam); groepen.set(plek, g);
   });
   return [...groepen.values()].map(g => {

@@ -1,12 +1,13 @@
 /* toetsenbord */
 document.addEventListener("keydown", e => {
   const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
-  if ((e.ctrlKey || e.metaKey) && !typing) {
+  if ((e.ctrlKey || e.metaKey) && !typing && scherm === "teken") {
     if (e.key.toLowerCase() === "z") { e.preventDefault(); restore(e.shiftKey ? 1 : -1); return; }
     if (e.key.toLowerCase() === "y") { e.preventDefault(); restore(1); return; }
   }
+  if (scherm !== "teken") return;
+  if (e.key === "Escape" && !document.querySelector(":popover-open")) { sluitRechts(); return; }
   if (typing || !sel) return;
-  if (e.key === "Escape") { sel = null; draw(); return; }
   if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(); return; }
   if (sel.kind !== "item") return;
   const it = findSel(); if (!it) return;
@@ -21,41 +22,33 @@ document.getElementById("redo").addEventListener("click", () => restore(1));
 document.getElementById("zoom-in").addEventListener("click", () => { const v = views[cur]; zoomAt(1 / 1.25, v.x + v.w / 2, v.y + v.h / 2); });
 document.getElementById("zoom-out").addEventListener("click", () => { const v = views[cur]; zoomAt(1.25, v.x + v.w / 2, v.y + v.h / 2); });
 document.getElementById("zoom-fit").addEventListener("click", () => { fitView(); draw(); });
-document.getElementById("png").addEventListener("click", exportPng);
 document.getElementById("custom-btn").addEventListener("click", customDialog);
-document.getElementById("mode-in").addEventListener("click", () => setMode("in"));
-document.getElementById("mode-vorm").addEventListener("click", () => setMode("vorm"));
-document.getElementById("mode-licht").addEventListener("click", () => setMode("licht"));
-document.getElementById("mode-3d").addEventListener("click", () => setMode("3d"));
-document.getElementById("measure").addEventListener("click", () => { measuring = !measuring; tempMeasure = null; sel = null; panel = "auto"; draw(); });
-function setMode(m) { mode = m; sel = null; panel = "auto"; elev = null; measuring = m === "3d" ? false : measuring; trace.tool = null; trace.pts = []; if (comparing) { comparing = false; showCompare(); } else draw(); }
+document.getElementById("mode-2d").addEventListener("click", () => zet3d(false));
+document.getElementById("mode-3d").addEventListener("click", () => zet3d(true));
+document.getElementById("draai-l").addEventListener("click", () => { view3d = (view3d + 3) % 4; draw(); });
+document.getElementById("draai-r").addEventListener("click", () => { view3d = (view3d + 1) % 4; draw(); });
+document.getElementById("measure").addEventListener("click", () => { measuring = !measuring; tempMeasure = null; sel = null; panel = "auto"; bladLaag(); draw(); });
 /* Alleen opnieuw passend maken als het tekenvlak echt van maat verandert (niet als op een telefoon de adresbalk verdwijnt). */
 let vlak = "";
 const vlakMaat = () => { const r = svg.getBoundingClientRect(); return Math.round(r.width) + "x" + Math.round(r.height); };
 window.addEventListener("resize", () => { const m = vlakMaat(); if (m === vlak) return; vlak = m; Object.keys(views).forEach(k => delete views[k]); draw(); });
 
-/* tabs */
-function renderTabs() {
-  document.getElementById("tabs").replaceChildren(...ROOMS.map(r => h("button", { id: `tab-${r.id}`, role: "tab", type: "button", "aria-selected": String(r.id === cur), text: r.label, onclick: () => go(r.id) })));
-  document.getElementById("add-room").disabled = ROOMS.length >= MAX_KAMERS;
-}
 function go(id) {
-  if (!kamer(id)) id = ROOMS[0].id; cur = id; wisVraag = null; sel = null; panel = panel === "budget" ? "budget" : "auto"; elev = null; tempMeasure = null; trace.tool = null; trace.pts = [];
-  if (comparing) { comparing = false; svg.removeAttribute("hidden"); document.getElementById("compare").hidden = true; }
-  renderTabs();
+  if (!kamer(id)) id = ROOMS[0].id; const zelfde = scherm === "teken" && cur === id; cur = id; wisVraag = null; sel = null; panel = "auto"; if (elev) elev = { i: 0 }; tempMeasure = null; trace.tool = null; trace.pts = [];
+  comparing = false; document.getElementById("vergelijk").hidden = true; zetScherm("teken");
   if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
   if (!hist[id]) resetHist(id);
+  if (!zelfde && views[id]?.auto !== false) delete views[id];
   draw();
 }
+const naarHash = () => { const id = location.hash.slice(1); if (kamer(id)) go(id); else toonHuis(); };
 
 /* =========================================================
    Start
    ========================================================= */
 document.getElementById("lib-zoek").addEventListener("input", buildLib);
-document.getElementById("add-room").addEventListener("click", addRoom);
-document.getElementById("bestand").addEventListener("click", () => { if (comparing) { comparing = false; showCompare(); } panel = "bestand"; draw(); if (smalScherm()) props.scrollIntoView({ block: "start" }); });
-window.addEventListener("hashchange", () => go(location.hash.slice(1)));
-buildLib(); go(location.hash.slice(1));
+window.addEventListener("hashchange", naarHash);
+buildLib(); resetHist(cur); naarHash();
 (async () => {
   const t = setTimeout(() => setStatus("Opgeslagen plattegronden nog niet bereikbaar. Je kunt al tekenen.", true), 10000);
   const [d, s, dl, as] = !window.claude ? [] : await Promise.all([window.claude.use("db"), window.claude.use("sample"), window.claude.use("downloads"), window.claude.use("assets")]);
@@ -82,7 +75,7 @@ buildLib(); go(location.hash.slice(1));
     });
     if (!dragging) {
       buildLib();
-      if (!kamer()) go(ROOMS[0].id); else if (eerste && gevraagd !== cur && kamer(gevraagd)) go(gevraagd); else { renderTabs(); draw(); }
+      if (!kamer()) { cur = ROOMS[0].id; toonHuis(); } else if (eerste && kamer(gevraagd) && (scherm === "huis" || gevraagd !== cur)) go(gevraagd); else draw();
     }
     if (!snap.metadata.fromCache) { clearTimeout(t); if (!Object.values(dirty).some(Boolean)) setStatus(opgeslagen()); }
     if (db.lokaal) { laadOnderlagen(); if (eerste) ruimBeeldenOp(snap.docs); }

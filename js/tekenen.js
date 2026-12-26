@@ -6,7 +6,10 @@ const S = (tag, a = {}, txt) => { const n = document.createElementNS(NS, tag); f
 const svg = document.getElementById("svg");
 const layer = S("g", { "pointer-events": "none" });
 const hitRect = S("rect", { fill: "transparent", "pointer-events": "all" });
-svg.append(layer, hitRect);
+/* het ruitjespapier loopt buiten de muren door, met dezelfde vakken van 50 cm */
+const velPat = S("pattern", { id: "ruit", width: 50, height: 50, patternUnits: "userSpaceOnUse" }), velLijn = S("path", { d: "M50 0H0V50", fill: "none", stroke: "var(--grid)" });
+velPat.append(velLijn); const vel = S("rect", { fill: "url(#ruit)", "pointer-events": "none" });
+svg.append(velPat, vel, layer, hitRect);
 let WALL = 10;
 
 function lum(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return 1; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
@@ -28,7 +31,7 @@ function render(g, room, variant, o = {}) {
   for (let x = Math.ceil(bb.x0 / 50) * 50; x < bb.x1; x += 50) grid.append(S("line", { x1: x, y1: bb.y0, x2: x, y2: bb.y1, "stroke-width": x % 100 ? 0.8 : 1.6 }));
   for (let y = Math.ceil(bb.y0 / 50) * 50; y < bb.y1; y += 50) grid.append(S("line", { x1: bb.x0, y1: y, x2: bb.x1, y2: y, "stroke-width": y % 100 ? 0.8 : 1.6 }));
   g.append(grid);
-  const mono = { "font-family": "JetBrains Mono, Consolas, monospace", "font-size": fs, fill: "var(--muted)", "text-anchor": "middle", "dominant-baseline": "middle" };
+  const mono = { "font-family": "Inter, Segoe UI, sans-serif", "font-size": fs, fill: "var(--muted)", "text-anchor": "middle", "dominant-baseline": "middle" };
   const W = walls(room);
 
   /* vaste punten onder de meubels */
@@ -138,7 +141,7 @@ function drawItem(it, fs, isBad, selected, labels) {
     const lbl = S("g", { transform: `rotate(${-(it.rot || 0)})` });
     const ff = { "font-family": "Inter, Segoe UI, sans-serif", "text-anchor": "middle", "dominant-baseline": "middle", fill: ink };
     lbl.append(S("text", { ...ff, x: 0, y: -fs * 0.45, "font-size": fs * 0.85, "font-weight": 600 }, it.naam));
-    lbl.append(S("text", { ...ff, x: 0, y: fs * 0.6, "font-size": fs * 0.72, "font-family": "JetBrains Mono, Consolas, monospace", opacity: 0.75 }, `${it.w}×${it.d}`));
+    lbl.append(S("text", { ...ff, x: 0, y: fs * 0.6, "font-size": fs * 0.72, "font-family": "Inter, Segoe UI, sans-serif", opacity: 0.75 }, `${it.w}×${it.d}`));
     g.append(lbl);
   }
   return g;
@@ -147,7 +150,7 @@ function drawItem(it, fs, isBad, selected, labels) {
 function drawOpening(room, op, wall, fs, selected) {
   const { w, p0, p1 } = opGeom(room, op); const grp = S("g");
   if (op.type === "raam") {
-    grp.append(S("line", { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], stroke: "var(--surface)", "stroke-width": wall * 1.05 }));
+    grp.append(S("line", { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], stroke: "var(--bg)", "stroke-width": wall * 1.05 }));
     grp.append(S("line", { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], stroke: selected ? "var(--accent)" : "var(--glass)", "stroke-width": wall * (selected ? 0.95 : 0.6) }));
   } else {
     grp.append(S("line", { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], stroke: room.vloer || "var(--floor)", "stroke-width": wall * 1.1 }));
@@ -178,22 +181,35 @@ function handles(it, px) {
 /* =========================================================
    Weergave (zoomen en schuiven)
    ========================================================= */
-function aspect() { const r = svg.getBoundingClientRect(); return r.width && r.height ? r.width / r.height : 1.5; }
+/* Hoeveel beeldpunten van het tekenvel aan elke kant achter zwevende onderdelen liggen. */
+function bedekt() {
+  const u = id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return r.height ? r : null; }, H = svg.getBoundingClientRect().height;
+  const t = Math.max(u("kop")?.bottom || 0, u("banner")?.bottom || 0) + 4;
+  if (smalScherm()) return { l: 8, r: 8, t, b: Math.min(H * 0.62, H - (u("beeld")?.top ?? H * 0.6)) + 4 };
+  const W = svg.getBoundingClientRect().width, l = (u("links") || u("taken"))?.right + 8 || 16, re = u("rechts"), r = re && re.left - l > 260 ? W - re.left + 8 : 16;
+  return { l, r, t, b: H - (u("beeld")?.top ?? H) + 8 };
+}
+/* Viewbox waarin een vak (in cm) precies past in het vrije deel van het scherm. */
+function pasIn(vak, pad) {
+  const s = svg.getBoundingClientRect(), W = s.width || 800, H = s.height || 600, i = bedekt(), fw = Math.max(80, W - i.l - i.r), fh = Math.max(80, H - i.t - i.b);
+  const k = Math.max((vak.w + 2 * pad) / fw, (vak.h + 2 * pad) / fh);
+  return { x: vak.x + vak.w / 2 - (i.l + fw / 2) * k, y: vak.y + vak.h / 2 - (i.t + fh / 2) * k, w: W * k, h: H * k };
+}
 function fitView(id = cur) {
-  const bb = bbox(state[id]); const pad = Math.max(60, Math.max(bb.w, bb.h) * 0.1, buitenRuimte(state[id]));
-  let w = bb.w + 2 * pad, h = bb.h + 2 * pad; const asp = aspect();
-  if (w / h < asp) w = h * asp; else h = w / asp;
-  views[id] = { x: bb.x0 + bb.w / 2 - w / 2, y: bb.y0 + bb.h / 2 - h / 2, w, h };
+  const bb = bbox(state[id]); const pad = Math.max(40, Math.max(bb.w, bb.h) * 0.07, buitenRuimte(state[id]));
+  views[id] = { ...pasIn({ x: bb.x0, y: bb.y0, w: bb.w, h: bb.h }, pad), auto: true };
 }
 function applyView() {
   if (!views[cur]) fitView();
   const v = views[cur]; svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
   hitRect.setAttribute("x", v.x - v.w); hitRect.setAttribute("y", v.y - v.h); hitRect.setAttribute("width", v.w * 3); hitRect.setAttribute("height", v.h * 3);
+  ["x", "y", "width", "height"].forEach(k => vel.setAttribute(k, hitRect.getAttribute(k))); velLijn.setAttribute("stroke-width", pxUnit());
+  plaatsSnel();
 }
 function zoomAt(k, cx, cy) {
   const v = views[cur]; const bb = bbox(R()); const M = Math.max(bb.w, bb.h);
   const nw = clamp(v.w * k, M * 0.15, M * 6); k = nw / v.w;
-  v.x = cx - (cx - v.x) * k; v.y = cy - (cy - v.y) * k; v.w *= k; v.h *= k; draw();
+  v.x = cx - (cx - v.x) * k; v.y = cy - (cy - v.y) * k; v.w *= k; v.h *= k; v.auto = false; draw();
 }
 const pxUnit = () => { const r = svg.getBoundingClientRect(); return r.width ? views[cur].w / r.width : 1; };
 

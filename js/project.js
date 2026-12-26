@@ -92,7 +92,7 @@ async function openProject({ huis: h2, tekeningen, onderlagen }) {
   oud.forEach(id => { clearTimeout(timers[id]); [state, dirty, hist, views, onderlaagUrl].forEach(o => delete o[id]); });
   const { kamers, ...rest } = h2; huis = { ...huis, ...rest }; ROOMS.splice(0, ROOMS.length, ...kamers); Object.assign(state, tekeningen);
   let gemist = false;
-  mode = "in"; buildLib(); go(ROOMS[0].id);
+  zetTaak("meubels"); is3d = false; buildLib(); go(ROOMS[0].id); toonHuis();
   for (const id in onderlagen) {
     const blob = vanDataUrl(onderlagen[id]); onderlaagUrl[id] = URL.createObjectURL(blob);
     try { if (!assets) throw 0; state[id].onderlaag.asset = (await assets.upload(blob)).id; } catch (_) { gemist = true; }
@@ -103,7 +103,6 @@ async function openProject({ huis: h2, tekeningen, onderlagen }) {
 }
 function renderBestand() {
   const file = h("input", { type: "file", id: "p-project", accept: ".json,application/json" }); file.addEventListener("change", () => kiesProject(file.files[0]));
-  const terug = () => { panel = "auto"; teOpenen = null; openFout = ""; draw(); };
   put(h("h2", { text: "Back-up en delen" }),
     h("p", { class: "hint", text: db?.lokaal ? "Je plattegronden staan alleen in deze browser, op dit apparaat. Wis je je browsergegevens, dan zijn ze weg. Bewaar daarom af en toe een back-up." : "Bewaar je plattegronden in een bestand, of open een eerder bewaard bestand." }),
     h("button", { class: "btn primary", type: "button", text: "Back-up downloaden", onclick: exportProject }),
@@ -113,5 +112,5 @@ function renderBestand() {
     teOpenen ? h("div", { class: "field" },
       h("p", { class: "hint", role: "alert", text: `Kamers in deze back-up: ${teOpenen.huis.kamers.map(k => k.label).join(", ")}. Openen vervangt alles wat er nu staat. Dit kun je niet ongedaan maken.` }),
       h("div", { class: "btns" }, h("button", { class: "btn sm danger", type: "button", text: "Ja, vervang alles", onclick: () => { const p = teOpenen; teOpenen = null; panel = "auto"; openProject(p); } }), h("button", { class: "btn sm", type: "button", text: "Annuleren", onclick: () => { teOpenen = null; draw(); } }))) : null,
-    h("button", { class: "btn sm", type: "button", text: "Terug", onclick: terug }));
+    null);
 }

@@ -101,3 +101,12 @@ test("huis laden: opgeslagen kamers winnen, net toegevoegde blijven, latere loka
   go('saveHuis(); laadHuis({ kamers: [{ id: "keuken", label: "Kook" }] })'); assert.equal(go("ROOMS.length"), 3);
   go('huisDirty = 0; laadHuis({ kamers: [{ id: "keuken", label: "Kook" }] })'); assert.equal(go("ROOMS.length"), 1);
 });
+
+test("elke melding heeft een plek binnen het huis, zodat je ernaartoe kunt", () => {
+  const deur = { id: "d", type: "deur", wand: 3, pos: 150, breedte: 90, draai: "L", open: "binnen" };
+  const r = kamer(); r.openingen = [deur];
+  r.varianten[0].items = [meubel("A", "kast", 200, 60, 200, 100), meubel("B", "kast", 200, 60, 210, 110), meubel("C", "kast", 60, 400, 250, 200), meubel("D", "bed", 160, 200, 420, 100)];
+  const { lijst, out } = problems(r, r.varianten[0]);
+  assert.ok(lijst.length > 1); assert.deepEqual([...new Set(lijst.map(m => m.tekst))], [...out]);
+  lijst.forEach(m => assert.ok(m.p && m.p.length === 2 && m.p.every(Number.isFinite), m.tekst));
+});
