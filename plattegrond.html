@@ -97,7 +97,15 @@ input[type=file] { font-size: 12.5px; max-width: 100%; }
 .vchip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; padding: 7px 12px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .meta b { font: 500 12.5px var(--font-mono); color: var(--fg); font-variant-numeric: tabular-nums; }
-.banner { margin: 0; padding: 8px 12px; background: var(--accent-soft); font-size: 12.5px; }
+.banner { margin: 0; padding: 6px 10px; background: var(--accent-soft); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.stap { display: inline-flex; gap: 7px; align-items: center; font: 500 13px var(--font-body); color: var(--fg); background: none; border: 1px solid transparent; border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+.stap:hover { border-color: var(--line); }
+.stap span { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--accent); font: 500 11px var(--font-mono); }
+.stap.nu { font-weight: 600; } .stap.nu span { background: var(--accent); color: var(--surface); }
+.stap.klaar { color: var(--muted); }
+.stap.sluit { margin-left: auto; }
+.tabrij { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.eigenrij { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
 #svg { display: block; width: 100%; height: clamp(320px, 62vh, 760px); touch-action: none; user-select: none; background: var(--surface); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .legend i { display: inline-block; width: 14px; height: 4px; vertical-align: middle; margin-right: 5px; }
@@ -113,7 +121,7 @@ input[type=file] { font-size: 12.5px; max-width: 100%; }
 .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .field { display: grid; gap: 4px; min-width: 0; }
 label { font-size: 12px; font-weight: 600; }
-input[type=text], input[type=number], input[type=url], select { width: 100%; font: 400 14px var(--font-body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; min-width: 0; }
+input[type=text], input[type=number], input[type=url], input[type=search], select { width: 100%; font: 400 14px var(--font-body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; min-width: 0; }
 input[type=number] { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .unit { position: relative; } .unit input { padding-right: 34px; } .unit span { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font: 11px var(--font-mono); color: var(--muted); pointer-events: none; }
 .btns { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -154,7 +162,7 @@ table.money input { width: 84px; padding: 4px 6px; font-size: 12.5px; text-align
 <div class="app">
   <header>
     <h1>Plattegrond Planner</h1>
-    <nav class="tabs" id="tabs" role="tablist"></nav>
+    <div class="tabrij"><nav class="tabs" id="tabs" role="tablist" aria-label="Kamers"></nav><button class="btn sm" type="button" id="add-room">+ Kamer</button></div>
     <div class="status" id="status" role="status"><span class="dot"></span><span id="status-text">Laden…</span></div>
   </header>
   <div class="work">
@@ -162,6 +170,7 @@ table.money input { width: 84px; padding: 4px 6px; font-size: 12.5px; text-align
       <h2>Meubels</h2>
       <p class="hint">Sleep een meubel naar de plattegrond, of klik om het op een vrije plek te zetten. Standaardmaten zijn gangbare maten (schatting).</p>
       <button class="btn" type="button" id="custom-btn">+ Eigen meubel</button>
+      <input type="search" id="lib-zoek" placeholder="Zoek een meubel…" aria-label="Zoek een meubel" autocomplete="off">
       <div class="scroll" id="lib"></div>
     </aside>
     <section class="card canvas" aria-label="Plattegrond">
@@ -183,14 +192,14 @@ table.money input { width: 84px; padding: 4px 6px; font-size: 12.5px; text-align
         <button class="btn sm" type="button" id="png">PNG</button>
       </div>
       <div class="meta"><span id="dims"></span><span id="area"></span></div>
-      <p class="banner" id="banner" hidden>De kamermaat is een voorbeeld. Kies "Kamer en muren" en vul je echte maten in.</p>
+      <div class="banner" id="banner" role="group" aria-label="Aan de slag" hidden></div>
       <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
       <div class="compare" id="compare" hidden></div>
       <div class="legend">
         <span><i style="background:var(--glass)"></i>raam</span>
         <span><i style="background:var(--accent)"></i>deur en draaicirkel</span>
         <span><i style="background:var(--rad)"></i>radiator</span>
-        <span><i style="background:var(--warn)"></i>onder 80 cm, overlap of melding</span>
+        <span><i style="background:var(--warn)"></i>smalle doorgang, overlap of melding</span>
         <span>Raster 50 cm · scrollen of knijpen = zoomen · lege vloer slepen = schuiven</span>
       </div>
     </section>
@@ -198,4 +207,17 @@ table.money input { width: 84px; padding: 4px 6px; font-size: 12.5px; text-align
   </div>
 </div>
 
-<script src="planner.js"></script>
+<script src="js/gegevens.js"></script>
+<script src="js/geometrie.js"></script>
+<script src="js/looproutes.js"></script>
+<script src="js/toestand.js"></script>
+<script src="js/tekenen.js"></script>
+<script src="js/panelen.js"></script>
+<script src="js/acties.js"></script>
+<script src="js/aanwijzer.js"></script>
+<script src="js/bibliotheek.js"></script>
+<script src="js/licht.js"></script>
+<script src="js/wand.js"></script>
+<script src="js/drie-d.js"></script>
+<script src="js/onderlaag.js"></script>
+<script src="js/start.js"></script>

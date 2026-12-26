@@ -22,11 +22,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Tests draaien
+        run: node --test tests/*.test.js
       - name: Site samenstellen
         run: |
           mkdir _site
-          cp index.html plattegrond.html planner.js intake.html manifest.webmanifest _site/
-          cp -r icons _site/
+          cp index.html plattegrond.html intake.html manifest.webmanifest _site/
+          cp -r icons js _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
