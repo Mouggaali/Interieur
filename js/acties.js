@@ -14,7 +14,9 @@ function addItem(def, at, noSave) {
   it.cx = snap(it.cx); it.cy = snap(it.cy); fitInside(it); if (at) klikMuur(R(), it); else placeFree(it);
   V().items.push(it); sel = { kind: "item", id: it.id }; panel = "auto"; elev = null; measuring = false; if (mode !== "in" && mode !== "licht") mode = type === "lamp" ? "licht" : "in";
   if (comparing) { comparing = false; showCompare(); }
-  draw(); if (!noSave) save(); return it;
+  draw(); if (!noSave) save();
+  if (!at && smalScherm()) document.querySelector(".canvas").scrollIntoView({ block: "start" });
+  return it;
 }
 function rotate(it, deg) { it.rot = (((it.rot || 0) + deg) % 360 + 360) % 360; fitInside(it); save(); draw(); }
 function duplicate(it) { const c = { ...it, id: uid(), cx: it.cx + 20, cy: it.cy + 20 }; fitInside(c); V().items.push(c); sel = { kind: "item", id: c.id }; save(); draw(); }
@@ -76,10 +78,11 @@ function addRoom() {
   ROOMS.push(r); state[r.id] = fresh(); saveHuis(); renderTabs(); mode = "vorm"; measuring = false; panel = "auto"; go(r.id);
   const inp = document.getElementById("p-knaam"); inp?.focus(); inp?.select();
 }
-/* De opgeslagen tekening van de kamer blijft in de opslag staan, maar hoort bij geen enkele kamer meer. */
+/* Op claude.ai blijft de opgeslagen tekening in de opslag staan, maar hoort bij geen enkele kamer meer. */
 function removeRoom(id) {
   if (ROOMS.length < 2) return; const i = ROOMS.findIndex(r => r.id === id), naam = ROOMS[i].label;
   ROOMS.splice(i, 1); clearTimeout(timers[id]); [state, dirty, hist, views, onderlaagUrl].forEach(o => delete o[id]);
+  if (db?.lokaal) db.doc("plattegrond/" + id).delete();
   saveHuis(); renderTabs(); mode = "in"; go(ROOMS[Math.max(0, i - 1)].id); setStatus(`${naam} is verwijderd.`);
 }
 

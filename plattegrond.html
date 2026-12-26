@@ -1,4 +1,8 @@
+<!doctype html>
+<html lang="nl">
+<head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Plattegrond Planner</title>
 <link rel="icon" href="icons/favicon.ico" sizes="any">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -66,7 +70,7 @@ nav.tabs button[aria-selected="true"] { color: var(--fg); background: var(--surf
 
 .work { display: grid; grid-template-columns: 210px minmax(0, 1fr) 290px; gap: 14px; align-items: start; }
 @media (max-width: 1080px) { .work { grid-template-columns: minmax(0, 1fr) 280px; } .lib { grid-column: 1 / -1; order: 2; } }
-@media (max-width: 720px) { .work { grid-template-columns: 1fr; } .lib { order: 2; } .props { order: 1; } }
+@media (max-width: 720px) { .work { grid-template-columns: minmax(0, 1fr); } .lib { order: 2; } .props { order: 1; } }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 12px; min-width: 0; align-content: start; }
 .card h2 { font-family: var(--font-display); font-weight: 500; font-size: 16px; margin: 0; }
@@ -152,17 +156,33 @@ table.money td, table.money th { padding: 4px 0; border-bottom: 1px solid var(--
 table.money th { font-weight: 600; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
 table.money td.num, table.money th.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 table.money input { width: 84px; padding: 4px 6px; font-size: 12.5px; text-align: right; }
+@media (max-width: 720px) {
+  body { padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); padding-top: max(10px, env(safe-area-inset-top, 0px)); }
+  h1 { font-size: 22px; }
+  input[type=text], input[type=number], input[type=url], input[type=search], select, table.money input { font-size: 16px; }
+  #svg { height: clamp(300px, 52vh, 560px); }
+  .lib .scroll { grid-template-columns: minmax(0, 1fr); }
+}
 .advice { font-size: 13.5px; line-height: 1.55; display: grid; gap: 6px; }
 .advice h4 { margin: 8px 0 0; font-family: var(--font-display); font-weight: 500; font-size: 14.5px; }
 .advice ul, .advice ol { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
 .advice p { margin: 0; }
 .thinking { color: var(--muted); font-size: 13px; }
+/* Telefoon: grotere knoppen, geen inzoomen bij invullen, en over de meubellijst kunnen vegen. */
+@media (max-width: 720px), (pointer: coarse) {
+  .btn, .btn.sm, .vchip, .libitem, .stap, .list button, nav.tabs button { min-height: 40px; }
+  .btn.sm, .vchip { min-width: 40px; }
+  .sw { width: 36px; height: 36px; }
+  .libitem { touch-action: pan-y; cursor: pointer; }
+}
 </style>
+</head>
+<body>
 
 <div class="app">
   <header>
     <h1>Plattegrond Planner</h1>
-    <div class="tabrij"><nav class="tabs" id="tabs" role="tablist" aria-label="Kamers"></nav><button class="btn sm" type="button" id="add-room">+ Kamer</button></div>
+    <div class="tabrij"><nav class="tabs" id="tabs" role="tablist" aria-label="Kamers"></nav><button class="btn sm" type="button" id="add-room">+ Kamer</button><button class="btn sm" type="button" id="bestand">Back-up</button></div>
     <div class="status" id="status" role="status"><span class="dot"></span><span id="status-text">Laden…</span></div>
   </header>
   <div class="work">
@@ -211,6 +231,8 @@ table.money input { width: 84px; padding: 4px 6px; font-size: 12.5px; text-align
 <script src="js/geometrie.js"></script>
 <script src="js/looproutes.js"></script>
 <script src="js/toestand.js"></script>
+<script src="js/opslag.js"></script>
+<script src="js/project.js"></script>
 <script src="js/tekenen.js"></script>
 <script src="js/panelen.js"></script>
 <script src="js/acties.js"></script>
@@ -221,3 +243,5 @@ table.money input { width: 84px; padding: 4px 6px; font-size: 12.5px; text-align
 <script src="js/drie-d.js"></script>
 <script src="js/onderlaag.js"></script>
 <script src="js/start.js"></script>
+</body>
+</html>

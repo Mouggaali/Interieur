@@ -20,7 +20,7 @@ function render(g, room, variant, o = {}) {
   g.replaceChildren();
   const poly = ptsAttr(room.vorm);
   const defs = S("defs"); const clip = S("clipPath", { id: "clip-" + key }); clip.append(S("polygon", { points: poly })); defs.append(clip); g.append(defs);
-  const ond = room.onderlaag, ondUrl = ond && (onderlaagUrl[cur === o.roomId ? cur : o.roomId || cur] || (ond.asset ? "/_blob/" + ond.asset : null));
+  const ond = room.onderlaag, ondUrl = ond && (onderlaagUrl[cur === o.roomId ? cur : o.roomId || cur] || (ond.asset && !isLokaalBeeld(ond.asset) ? "/_blob/" + ond.asset : null));
   const showOnd = ond && ond.zichtbaar !== false && ondUrl && o.onderlaag !== false;
   if (showOnd) g.append(S("image", { href: ondUrl, x: ond.x, y: ond.y, width: ond.pw * ond.cmPerPx, height: ond.ph * ond.cmPerPx, opacity: ond.doorzicht ?? 0.6, preserveAspectRatio: "none" }));
   g.append(S("polygon", { points: poly, fill: room.vloer || "var(--floor)", "fill-opacity": showOnd ? 0.25 : 1 }));

@@ -65,6 +65,7 @@ const PALET = [
 ];
 const VLOER = [["Licht eiken", "#E2CFAE"], ["Eiken", "#C9A579"], ["Walnoot", "#7B5A41"], ["Grijs PVC", "#B4B2AB"], ["Beton", "#C4C0B6"], ["Wit", "#EEECE6"]];
 const WINDDIR = ["", "Noord", "Noordoost", "Oost", "Zuidoost", "Zuid", "Zuidwest", "West", "Noordwest"];
-const CONTEXT = "niets ingevuld over de bewoners, de woning of het budget.";
+/* Wat Claude bij een advies over het huis mag weten; je vult het zelf in, er staat niets vast in de code. */
+const PROFIEL = [["bewoners", "Wie wonen er?", "Bijv. twee volwassenen"], ["woning", "Huur of koop, en wat mag er?", "Bijv. koop, alles mag"], ["stijl", "Stijl", "Bijv. licht en modern"], ["overig", "Verder belangrijk", "Bijv. huisdier, allergie"]];
 const SNAP = 5, ROUTE = 80;
 

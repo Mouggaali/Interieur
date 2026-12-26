@@ -4,7 +4,7 @@
 const uid = () => Math.random().toString(36).slice(2, 9);
 const fresh = () => ({ schema: 2, vorm: rect(500, 400), hoogte: 260, vloer: "", windrichting: "", openingen: [], vastePunten: [], wandObjecten: [], maten: [], onderlaag: null, varianten: [{ id: "a", naam: "Variant A", items: [] }], actief: "a", voorbeeld: true });
 const state = {}; ROOMS.forEach(r => state[r.id] = fresh());
-let huis = { budgetMin: 0, budgetMax: 0, eigen: [] };
+let huis = { budgetMin: 0, budgetMax: 0, eigen: [], profiel: {} };
 const kamer = (id = cur) => ROOMS.find(r => r.id === id);
 let cur = "woonkamer", sel = null, mode = "in", panel = "auto", comparing = false;
 let db = null, sample = null, downloads = null, readOnly = false;
@@ -67,27 +67,28 @@ function flush(id) {
     try {
       await db.doc("plattegrond/" + id).set(body);
       if (dirty[id] === mark) dirty[id] = 0;
-      if (!Object.values(dirty).some(Boolean)) setStatus("Opgeslagen");
+      if (!Object.values(dirty).some(Boolean)) setStatus(opgeslagen());
     } catch (e) {
       if (e && e.code === "invalid_argument") { readOnly = true; setStatus("Je kunt deze plattegrond alleen bekijken.", true); }
-      else if (e && e.code === "quota_exceeded") setStatus("De opslag is vol. Verwijder oude varianten.", true);
+      else if (e && e.code === "quota_exceeded") setStatus("De opslag is vol. Maak een back-up en verwijder oude varianten of kamers.", true);
       else setStatus("Opslaan lukte niet. Je volgende wijziging probeert het opnieuw.", true);
     }
   });
 }
 /* Het huis-document: budget, de lijst met kamers en je eigen meubels. */
-const GEEN_OPSLAG = "Opslaan en advies werken alleen op claude.ai. Downloaden kan hier wel.";
+const GEEN_OPSLAG = "Deze browser laat opslaan niet toe. Download een back-up voordat je sluit.";
+const opgeslagen = () => db?.lokaal ? "Opgeslagen in deze browser" : "Alles is opgeslagen";
 const EIGEN_KEY = "plattegrond-eigen-meubels";
 let huisTimer = null, huisDirty = 0, huisGeladen = false, huisLokaal = "";
 function saveHuis() {
   huis.kamers = ROOMS.map(r => ({ ...r })); huisDirty++;
-  if (!window.claude) { try { localStorage.setItem(EIGEN_KEY, JSON.stringify(huis.eigen)); } catch (_) {} return; }
   if (!db || readOnly || !huisGeladen) return; clearTimeout(huisTimer);
   huisTimer = setTimeout(() => {
     const mark = huisDirty; huisLokaal = new Date().toISOString();
     db.doc("plattegrond/huis").set(JSON.parse(JSON.stringify({ ...huis, bijgewerkt: huisLokaal }))).then(() => { if (huisDirty === mark) huisDirty = 0; }, () => setStatus("Kamers en budget opslaan lukte niet.", true));
   }, 500);
 }
+/* Eigen meubels uit de vorige versie overnemen. */
 function laadEigenLokaal() { try { const e = JSON.parse(localStorage.getItem(EIGEN_KEY)); if (Array.isArray(e)) huis.eigen = e.filter(x => x && x.naam && x.w > 0 && x.d > 0); } catch (_) {} }
 /* Opgeslagen huis overnemen. Wat je vóór het laden al toevoegde, blijft erbij staan. */
 function laadHuis(data) {

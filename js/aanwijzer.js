@@ -4,10 +4,15 @@
 function toSvg(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const m = svg.getScreenCTM(); const q = m ? p.matrixTransform(m.inverse()) : { x: 0, y: 0 }; return [q.x, q.y]; }
 function insideSvg(e) { const b = svg.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; }
 
-function hitTest(p) {
+const smalScherm = () => matchMedia("(max-width: 720px)").matches;
+function hitTest(p, vinger) {
   const r = R(), px = pxUnit(), tol = Math.max(10 * px, WALL * 1.2);
   if (mode === "in" || mode === "licht") {
-    if (sel && sel.kind === "item") { const it = findSel(); if (it) for (const hd of handles(it, px)) if (Math.hypot(p[0] - hd.p[0], p[1] - hd.p[1]) < 11 * px) return { kind: "handle", hd, id: it.id }; }
+    if (sel && sel.kind === "item") { const it = findSel(); if (it) {
+      /* met een vinger is de greep buiten het meubel ruimer; binnen het meubel blijft slepen mogelijk */
+      const g = (vinger && !pointInPoly(p, itemPoly(it)) ? 24 : 11) * px, hd = handles(it, px).map(x => ({ x, d: Math.hypot(p[0] - x.p[0], p[1] - x.p[1]) })).sort((a, b) => a.d - b.d)[0];
+      if (hd.d < g) return { kind: "handle", hd: hd.x, id: it.id };
+    } }
     const hits = V().items.filter(it => pointInPoly(p, itemPoly(it))).sort((a, b) => (SOFT.has(a.type) - SOFT.has(b.type)) || (a.w * a.d - b.w * b.d));
     return hits.length ? { kind: "item", id: hits[0].id } : null;
   }
@@ -46,7 +51,7 @@ svg.addEventListener("pointerdown", e => {
   }
   if (measuring) { const a = e.shiftKey ? [Math.round(p[0]), Math.round(p[1])] : [snap(p[0]), snap(p[1])]; tempMeasure = { a, b: a }; dragging = { kind: "measure", moved: false, pid: e.pointerId }; draw(); return; }
   if (mode === "vorm" && trace.tool && tracePointer(e, p)) return;
-  const hit = hitTest(p);
+  const hit = hitTest(p, e.pointerType === "touch");
   if (!hit) { dragging = { kind: "pan", c0: [e.clientX, e.clientY], v0: { ...views[cur] }, moved: false, pid: e.pointerId }; return; }
   if (hit.kind === "handle") {
     const it = findSel(); const hd = hit.hd;

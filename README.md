@@ -2,7 +2,7 @@
 
 Een plattegrondplanner in de browser om kamers op schaal in te richten. Geschreven in gewone HTML en JavaScript, zonder buildstap.
 
-**Probeer het:** https://mouggaali.github.io/Interieur/ (op deze versie worden plattegronden niet opgeslagen)
+**Probeer het:** https://mouggaali.github.io/Interieur/ (je plattegronden blijven in je eigen browser)
 
 ## Wat het kan
 
@@ -16,6 +16,7 @@ Een plattegrondplanner in de browser om kamers op schaal in te richten. Geschrev
 - **Wandaanzicht** voor kunst, planken, gordijnen en wandlampen op hoogte.
 - **3D-weergave** (isometrisch).
 - **Budget en winkellijst** met export naar CSV, en de plattegrond als PNG.
+- **Back-up**: alles in één bestand bewaren, en dat op een ander apparaat weer openen.
 - **Ongedaan maken**, zoomen en schuiven, meetlint.
 
 Alle standaardmaten, lumenwaarden en lux-berekeningen zijn schattingen.
@@ -29,6 +30,7 @@ Alle standaardmaten, lumenwaarden en lux-berekeningen zijn schattingen.
 | `js/geometrie.js` | Rekenwerk met muren, meubels en deuren, en de meldingen |
 | `js/looproutes.js` | Controle op smalle doorgangen en bereikbaarheid |
 | `js/toestand.js` | Toestand, opslaan en ongedaan maken |
+| `js/opslag.js`, `js/project.js` | Opslag in de browser, en het back-upbestand |
 | `js/tekenen.js`, `js/licht.js`, `js/wand.js`, `js/drie-d.js` | Plattegrond, lichtplan, meetlint en wandaanzicht, 3D |
 | `js/panelen.js`, `js/bibliotheek.js` | Eigenschappen, budget, advies en de meubellijst |
 | `js/acties.js`, `js/aanwijzer.js`, `js/onderlaag.js` | Bewerken, downloaden, slepen en overtrekken |
@@ -46,7 +48,7 @@ python -m http.server 5173 --bind 127.0.0.1
 
 Open daarna http://localhost:5173/plattegrond.html.
 
-Lokaal worden alleen je eigen meubels bewaard (in de browser). Plattegronden opslaan, de onderlaag bewaren en de adviesknop gebruiken de runtime van Claude-artifacts (`window.claude`). Zonder die runtime werkt alles behalve die functies.
+Lokaal en op GitHub Pages staat alles in de browser zelf (localStorage, en IndexedDB voor een onderlaag). Je plattegronden gaan niet naar een server. Op claude.ai gebruikt de planner de opslag van het artifact. Alleen de adviesknop heeft claude.ai nodig (`window.claude`).
 
 ## Tests
 

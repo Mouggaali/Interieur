@@ -89,7 +89,7 @@ function renderOnderlaagSection() {
     h("p", { class: "hint", text: "Kies een foto, scan of PDF van je plattegrond, bijvoorbeeld van de makelaar. Stel de schaal in en klik daarna de hoeken van de kamer aan." }),
     h("label", { for: "p-ond", text: o ? "Andere onderlaag kiezen" : "Onderlaag kiezen" }), file);
   if (!o) return box;
-  if (!o.asset && !onderlaagUrl[cur]) box.append(h("p", { class: "hint", style: "color:var(--warn)", text: "De onderlaag is niet opgeslagen. Kies het bestand opnieuw." }));
+  if (!onderlaagUrl[cur] && (!o.asset || isLokaalBeeld(o.asset))) box.append(h("p", { class: "hint", style: "color:var(--warn)", text: "De onderlaag is niet opgeslagen. Kies het bestand opnieuw." }));
   const op = h("input", { type: "range", min: "0.1", max: "1", step: "0.05", value: String(o.doorzicht ?? 0.6), id: "p-opac" });
   op.addEventListener("input", () => { o.doorzicht = Number(op.value); draw(); }); op.addEventListener("change", () => save());
   const vis = h("input", { type: "checkbox", id: "p-vis" }); vis.checked = o.zichtbaar !== false; vis.addEventListener("change", () => { o.zichtbaar = vis.checked; save(); draw(); });

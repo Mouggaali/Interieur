@@ -10,7 +10,7 @@ function draw() {
 }
 function updateBar() {
   const r = R(), bb = bbox(r), v = V();
-  document.getElementById("dims").innerHTML = `Buitenmaat <b>${Math.round(bb.w)} × ${Math.round(bb.h)} cm</b> · hoogte <b>${r.hoogte || "?"} cm</b>`;
+  document.getElementById("dims").innerHTML = `Buitenmaat <b>${Math.round(bb.w)} × ${Math.round(bb.h)} cm</b> · hoogte <b>${Number(r.hoogte) || "?"} cm</b>`;
   const price = variantPrice(v);
   document.getElementById("area").innerHTML = `<b>${areaM2(r).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} m²</b> · ${v.items.length} meubel${v.items.length === 1 ? "" : "s"}${price ? ` · <b>${euro(price)}</b>` : ""}`;
   renderStappen();
@@ -77,6 +77,8 @@ function renderProps() {
   if (dragging && dragging.light) { props.append(h("p", { class: "hint", text: "Bezig met slepen…" })); return; }
   const r = R(), v = V(); const obj = findSel(); if (sel && !obj) sel = null;
   if (panel === "budget") renderBudget();
+  else if (panel === "bestand") renderBestand();
+  else if (panel === "profiel") renderProfiel();
   else if (mode === "3d") render3dPanel();
   else if (elev) renderElevPanel();
   else if (measuring) renderMeasurePanel();
@@ -232,7 +234,7 @@ function renderRoomPanel() {
 function renderBudget() {
   const rows = ROOMS.map(rm => { const v = V(state[rm.id]); return { rm, v, sum: variantPrice(v), nu: v.items.filter(i => i.prioriteit === "nu").reduce((s, i) => s + (Number(i.prijs) || 0), 0) }; });
   const total = rows.reduce((s, x) => s + x.sum, 0); const max = huis.budgetMax || 1;
-  const bar = h("div", { class: "budgetbar" }, h("div", { class: "fill" + (total > max ? " over" : ""), style: `width:${Math.min(100, total / max * 100)}%` }), huis.budgetMin ? h("div", { class: "min", style: `left:${Math.min(100, huis.budgetMin / max * 100)}%` }) : null);
+  const bar = h("div", { class: "budgetbar" }, h("div", { class: "fill" + (huis.budgetMax && total > max ? " over" : ""), style: `width:${Math.min(100, total / max * 100)}%` }), huis.budgetMin ? h("div", { class: "min", style: `left:${Math.min(100, huis.budgetMin / max * 100)}%` }) : null);
   const v = V();
   const table = h("table", { class: "money" }, h("thead", {}, h("tr", {}, h("th", { text: "Meubel" }), h("th", { class: "num", text: "Prijs" }))),
     h("tbody", {}, v.items.filter(i => !i.prioriteit || i.prioriteit !== "heb ik").map(it => {
@@ -242,10 +244,10 @@ function renderBudget() {
     })));
   put(h("h2", { text: "Budget en winkellijst" }),
     h("div", { class: "row" },
-      numField("p-bmin", "Budget vanaf", huis.budgetMin, x => { huis.budgetMin = x; saveHuis(); draw(); }, "€", 0),
-      numField("p-bmax", "Budget tot", huis.budgetMax, x => { huis.budgetMax = x; saveHuis(); draw(); }, "€", 0)),
-    bar,
-    h("p", { class: "hint", text: `Totaal ${euro(total)} van ${euro(huis.budgetMax)}${total > max ? `: ${euro(total - max)} te veel.` : `; nog ${euro(max - total)} over.`} Telt de actieve variant per kamer; "heb ik al" telt niet mee.` }),
+      numField("p-bmin", "Budget vanaf", huis.budgetMin || "", x => { huis.budgetMin = x; saveHuis(); draw(); }, "€", 0),
+      numField("p-bmax", "Budget tot", huis.budgetMax || "", x => { huis.budgetMax = x; saveHuis(); draw(); }, "€", 0)),
+    huis.budgetMax ? bar : null,
+    h("p", { class: "hint", text: !huis.budgetMax ? `Totaal ${euro(total)}. Vul een budget in om te zien wat je overhoudt.` : `Totaal ${euro(total)} van ${euro(huis.budgetMax)}${total > max ? `: ${euro(total - max)} te veel.` : `; nog ${euro(max - total)} over.`} Telt de actieve variant per kamer; "heb ik al" telt niet mee.` }),
     h("table", { class: "money" }, h("tbody", {}, rows.map(x => h("tr", {}, h("td", { text: `${x.rm.label} · ${x.v.naam}` }), h("td", { class: "num", text: euro(x.sum) }))),
       h("tr", {}, h("td", { text: "Waarvan nu kopen" }), h("td", { class: "num", text: euro(rows.reduce((s, x) => s + x.nu, 0)) })))),
     h("h3", { text: `Prijzen ${kamer().label.toLowerCase()} · ${v.naam}` }),
@@ -253,6 +255,20 @@ function renderBudget() {
     h("div", { class: "btns" },
       h("button", { class: "btn sm primary", type: "button", text: "Winkellijst downloaden (CSV)", onclick: exportCsv }),
       h("button", { class: "btn sm", type: "button", text: "Terug", onclick: () => { panel = "auto"; draw(); } })));
+}
+
+/* ---------- over het huis ---------- */
+function renderProfiel() {
+  const p = huis.profiel || (huis.profiel = {});
+  put(h("h2", { text: "Over je huis" }),
+    h("p", { class: "hint", text: "Dit gaat mee als je Claude om advies vraagt, samen met je budget. Alles is optioneel. Het staat bij je plattegronden opgeslagen, niet in de code van de site." }),
+    PROFIEL.map(([k, label, vb]) => textField("pr-" + k, label, p[k], x => { p[k] = x.slice(0, 300); saveHuis(); }, "text", vb)),
+    h("button", { class: "btn sm", type: "button", text: "Terug", onclick: () => { panel = "auto"; draw(); } }));
+}
+function profielTekst() {
+  const p = huis.profiel || {}, uit = PROFIEL.filter(([k]) => p[k]).map(([k, label]) => `${label} ${p[k]}.`);
+  if (huis.budgetMax) uit.push(`Totaalbudget voor alle kamers samen: ${huis.budgetMin ? euro(huis.budgetMin) + " tot " : "maximaal "}${euro(huis.budgetMax)}.`);
+  return uit.join(" ") || "niets ingevuld over de bewoners, de woning of het budget.";
 }
 
 /* ---------- advies ---------- */
@@ -272,6 +288,7 @@ function mdToDom(text) {
 function renderAdvice() {
   const v = V(); const wrap = h("div", { class: "field" }, h("h3", { text: "Advies" }));
   if (!sample) { wrap.append(h("p", { class: "hint", text: "Advies van Claude werkt alleen op claude.ai." })); return wrap; }
+  wrap.append(h("button", { class: "btn sm", type: "button", text: "Over je huis", onclick: () => { panel = "profiel"; draw(); } }));
   if (adviceLive && adviceLive.room === cur && adviceLive.variant === v.id) {
     wrap.append(adviceLive.text ? mdToDom(adviceLive.text) : h("p", { class: "thinking", text: "Claude bekijkt je indeling… dit duurt meestal 10 tot 60 seconden." }),
       h("button", { class: "btn sm", type: "button", text: "Stop", onclick: () => adviceCtl?.abort() }));
@@ -304,13 +321,13 @@ async function askAdvice() {
   adviceLive = { room: cur, variant: v.id, text: "" }; renderProps();
   const prompt = `Je bent een ervaren interieurarchitect met praktisch verstand. Beoordeel de indeling van deze kamer.
 
-Context: ${CONTEXT}
+Context: ${profielTekst()}
 
 Plattegrond in centimeters. De oorsprong is linksboven, x loopt naar rechts, y naar beneden. Muren lopen met de klok mee; "vanafBeginMuur" is de afstand vanaf het beginpunt van die muur. "midden" is het middelpunt van een meubel, "draaiing" in graden (0 = breedte langs de x-as).
 
 ${JSON.stringify(layoutJson(room, v))}
 
-Schrijf in het Nederlands, direct en concreet, maximaal 300 woorden, met precies deze kopjes (als ## kopje): "Wat werkt", "Wat beter kan", "Veiligheid", "Licht". Noem meubels bij naam en geef verplaatsingen in centimeters. Houd looproutes van 80 tot 90 cm aan. Verzin geen producten of prijzen. Als iets in de gegevens ontbreekt (bijvoorbeeld geen ramen of deuren ingetekend), zeg dat kort.`;
+Schrijf in het Nederlands, direct en concreet, maximaal 300 woorden, met precies deze kopjes (als ## kopje): "Wat werkt", "Wat beter kan", "Veiligheid", "Licht". Let bij veiligheid op kinderen of huisdieren als die in de context staan. Noem meubels bij naam en geef verplaatsingen in centimeters. Houd looproutes van 80 tot 90 cm aan. Verzin geen producten of prijzen. Als iets in de gegevens ontbreekt (bijvoorbeeld geen ramen of deuren ingetekend), zeg dat kort.`;
   try {
     const { text } = await sample(prompt, { signal: adviceCtl.signal, cache: false, onText: ({ text }) => { adviceLive.text = text; if (!dragging) renderProps(); } });
     v.advies = { tekst: text, datum: new Date().toISOString() }; adviceLive = null; save(); draw();
