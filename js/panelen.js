@@ -70,7 +70,7 @@ function renderProps() {
   const links = { kamer: renderRoomPanel, licht: renderLightPanel, muren: () => renderElevPanel(null), lijst: renderBudget }[taak];
   document.getElementById("lib-blok").hidden = !!links; taakpaneel.hidden = !links;
   if (links && dragging?.kind !== "lib") vul(taakpaneel, links);
-  const rechts = panel === "bestand" ? renderBestand : panel === "profiel" ? renderProfiel : panel === "meldingen" ? renderMeldingen : panel === "eigen" ? () => {} : measuring ? renderMeasurePanel
+  const rechts = panel === "bestand" ? renderBestand : panel === "meldingen" ? renderMeldingen : panel === "eigen" ? () => {} : measuring ? renderMeasurePanel
     : !sel ? null : { item: () => renderItemPanel(obj), op: () => renderOpPanel(obj), vp: () => renderVpPanel(obj), wall: () => renderWallPanel(obj), wobj: () => elev && renderElevPanel(obj) }[sel.kind];
   /* het formulier voor een eigen meubel laten staan zolang het open is */
   if (panel !== "eigen") { const wie = panel + (sel ? sel.kind + (sel.id ?? sel.i) : ""); if (props.dataset.wie !== wie) { props.scrollTop = 0; props.dataset.wie = wie; } if (rechts) vul(props, rechts); else props.replaceChildren(); }
@@ -222,87 +222,6 @@ function renderBudget() {
     v.items.length ? table : h("p", { class: "empty", text: "Nog geen meubels in deze variant." }),
     h("div", { class: "btns" },
       h("button", { class: "btn sm primary", type: "button", text: "Winkellijst downloaden (CSV)", onclick: exportCsv })));
-}
-
-/* ---------- over het huis ---------- */
-function renderProfiel() {
-  const p = huis.profiel || (huis.profiel = {});
-  put(h("h2", { text: "Over je huis" }),
-    h("p", { class: "hint", text: "Dit gaat mee als je Claude om advies vraagt, samen met je budget. Alles is optioneel. Het staat bij je plattegronden opgeslagen, niet in de code van de site." }),
-    PROFIEL.map(([k, label, vb]) => textField("pr-" + k, label, p[k], x => { p[k] = x.slice(0, 300); saveHuis(); }, "text", vb)));
-}
-function profielTekst() {
-  const p = huis.profiel || {}, uit = PROFIEL.filter(([k]) => p[k]).map(([k, label]) => `${label} ${p[k]}.`);
-  if (huis.budgetMax) uit.push(`Totaalbudget voor alle kamers samen: ${huis.budgetMin ? euro(huis.budgetMin) + " tot " : "maximaal "}${euro(huis.budgetMax)}.`);
-  return uit.join(" ") || "niets ingevuld over de bewoners, de woning of het budget.";
-}
-
-/* ---------- advies ---------- */
-function mdToDom(text) {
-  const box = h("div", { class: "advice" }); let list = null;
-  const inline = s => { const frag = []; s.split(/(\*\*[^*]+\*\*)/g).forEach(part => { if (/^\*\*[^*]+\*\*$/.test(part)) frag.push(h("strong", { text: part.slice(2, -2) })); else if (part) frag.push(document.createTextNode(part)); }); return frag; };
-  text.split(/\n/).forEach(line => {
-    const t = line.trim();
-    if (!t) { list = null; return; }
-    let m;
-    if ((m = /^#{1,4}\s+(.*)$/.exec(t))) { list = null; box.append(h("h4", {}, inline(m[1]))); }
-    else if ((m = /^[-*•]\s+(.*)$/.exec(t)) || (m = /^\d+[.)]\s+(.*)$/.exec(t))) { if (!list) { list = h("ul"); box.append(list); } list.append(h("li", {}, inline(m[1]))); }
-    else { list = null; box.append(h("p", {}, inline(t))); }
-  });
-  return box;
-}
-function renderAdvice() {
-  const v = V(); const wrap = h("div", { class: "field" }, h("h3", { text: "Advies" }));
-  if (!sample) { wrap.append(h("p", { class: "hint", text: "Advies van Claude werkt alleen op claude.ai." })); return wrap; }
-  wrap.append(h("button", { class: "btn sm", type: "button", text: "Over je huis", onclick: () => { panel = "profiel"; draw(); } }));
-  if (adviceLive && adviceLive.room === cur && adviceLive.variant === v.id) {
-    wrap.append(adviceLive.text ? mdToDom(adviceLive.text) : h("p", { class: "thinking", text: "Claude bekijkt je indeling… dit duurt meestal 10 tot 60 seconden." }),
-      h("button", { class: "btn sm", type: "button", text: "Stop", onclick: () => adviceCtl?.abort() }));
-    return wrap;
-  }
-  if (v.advies && v.advies.tekst) {
-    wrap.append(h("p", { class: "hint", text: `Gegeven op ${new Date(v.advies.datum).toLocaleString("nl-NL", { dateStyle: "medium", timeStyle: "short" })}. Daarna verschoven meubels zitten er niet in.` }), mdToDom(v.advies.tekst));
-  }
-  wrap.append(h("button", { class: "btn sm primary", type: "button", text: v.advies ? "Vraag opnieuw om advies" : "Vraag Claude om advies", onclick: askAdvice }));
-  if (adviceLive && adviceLive.error) wrap.append(h("p", { class: "hint", style: "color:var(--warn)", text: adviceLive.error }));
-  return wrap;
-}
-function layoutJson(room, v) {
-  const W = walls(room);
-  return {
-    kamer: kamer().label, plafondhoogte: room.hoogte, ramenOpHet: room.windrichting || "onbekend",
-    oppervlakM2: Math.round(areaM2(room) * 10) / 10,
-    muren: W.map(w => ({ muur: wallName(w.i), van: w.p, naar: w.q, lengte: Math.round(w.len) })),
-    ramenEnDeuren: room.openingen.map(o => ({ type: o.type, muur: wallName(o.wand), vanafBeginMuur: Math.round(o.pos), breedte: o.breedte, ...(o.type === "deur" ? { soort: DEUR[deurOpen(o)] } : {}) })),
-    vastePunten: room.vastePunten.map(p => ({ type: p.naam || VP[p.type].naam, muur: VP[p.type].wall ? wallName(p.wand) : null, positie: VP[p.type].wall ? Math.round(p.pos) : [p.x, p.y], breedte: p.breedte, laagsteHoogte: p.hoogte })),
-    meubels: v.items.filter(i => i.type !== "lamp").map(i => ({ naam: i.naam, breedte: i.w, diepte: i.d, hoogte: itemH(i), midden: [Math.round(i.cx), Math.round(i.cy)], draaiing: Math.round(i.rot || 0), rond: isRound(i) })),
-    lampen: lampItems(v).map(l => ({ naam: l.naam, soort: l.soort || "algemeen", lumen: l.lumen, kelvin: l.kelvin || 2700, hoogte: itemH(l), midden: [Math.round(l.cx), Math.round(l.cy)] })),
-    wandObjecten: (room.wandObjecten || []).map(o => ({ naam: o.naam, muur: wallName(o.wand), vanafBeginMuur: o.pos, breedte: o.breedte, hoogte: o.hoogte, onderkantVanafVloer: o.z })),
-    lichtMeldingen: lightStats(room, v).out,
-    meldingen: problems(room, v).out
-  };
-}
-async function askAdvice() {
-  const room = R(), v = V(); adviceCtl = new AbortController();
-  adviceLive = { room: cur, variant: v.id, text: "" }; renderProps();
-  const prompt = `Je bent een ervaren interieurarchitect met praktisch verstand. Beoordeel de indeling van deze kamer.
-
-Context: ${profielTekst()}
-
-Plattegrond in centimeters. De oorsprong is linksboven, x loopt naar rechts, y naar beneden. Muren lopen met de klok mee; "vanafBeginMuur" is de afstand vanaf het beginpunt van die muur. "midden" is het middelpunt van een meubel, "draaiing" in graden (0 = breedte langs de x-as).
-
-${JSON.stringify(layoutJson(room, v))}
-
-Schrijf in het Nederlands, direct en concreet, maximaal 300 woorden, met precies deze kopjes (als ## kopje): "Wat werkt", "Wat beter kan", "Veiligheid", "Licht". Let bij veiligheid op kinderen of huisdieren als die in de context staan. Noem meubels bij naam en geef verplaatsingen in centimeters. Houd looproutes van 80 tot 90 cm aan. Verzin geen producten of prijzen. Als iets in de gegevens ontbreekt (bijvoorbeeld geen ramen of deuren ingetekend), zeg dat kort.`;
-  try {
-    const { text } = await sample(prompt, { signal: adviceCtl.signal, cache: false, onText: ({ text }) => { adviceLive.text = text; if (!dragging) renderProps(); } });
-    v.advies = { tekst: text, datum: new Date().toISOString() }; adviceLive = null; save(); draw();
-  } catch (e) {
-    const msg = { cancelled: "", not_granted: "Je hebt advies van Claude niet toegestaan op deze pagina.", sampling_disabled: "Advies van Claude is niet beschikbaar voor dit account.", rate_limited: "Even te veel vragen achter elkaar. Probeer het over een paar minuten opnieuw.", refused: "Claude kon deze vraag niet beantwoorden." }[e && e.code];
-    adviceLive = { error: msg ?? "Het advies is onderbroken. Probeer het opnieuw." };
-    if (e && e.code === "not_granted") sample = null;
-    renderProps();
-  }
 }
 
 /* ---------- varianten ---------- */

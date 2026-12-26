@@ -112,8 +112,7 @@ function renderMeldingen() {
   const { lijst } = problems(), deur = R().openingen.some(o => o.type === "deur");
   put(h("h2", { text: "Meldingen" }),
     lijst.length ? h("div", { class: "meldlijst" }, lijst.map(m => h("button", { type: "button", text: m.tekst, onclick: () => naarMelding(m) }))) : h("p", { class: "hint", text: V().items.length ? deur ? "Alles past en je kunt overal goed bij." : "Alles past." : "Zet eerst meubels neer; daarna controleert de planner of alles past." }),
-    V().items.length && !deur ? h("p", { class: "hint", text: "Teken een deur om te controleren of je overal goed bij kunt." }) : null,
-    renderAdvice());
+    V().items.length && !deur ? h("p", { class: "hint", text: "Teken een deur om te controleren of je overal goed bij kunt." }) : null);
 }
 function naarMelding(m) {
   if (taak !== "meubels") zetTaak("meubels"); is3d = false; panel = "auto"; sel = m.id ? { kind: "item", id: m.id } : null; bladLaag(); renderProps();

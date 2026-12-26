@@ -41,7 +41,7 @@ Alle standaardmaten, lumenwaarden en lux-berekeningen zijn schattingen.
 | `js/toestand.js` | Toestand, opslaan en ongedaan maken |
 | `js/opslag.js`, `js/project.js` | Opslag in de browser, en het back-upbestand |
 | `js/tekenen.js`, `js/licht.js`, `js/wand.js`, `js/drie-d.js` | Plattegrond, lichtplan, meetlint en wandaanzicht, 3D |
-| `js/panelen.js`, `js/bibliotheek.js` | Eigenschappen, budget, advies en de meubellijst |
+| `js/panelen.js`, `js/bibliotheek.js` | Eigenschappen, budget en de meubellijst |
 | `js/scherm.js` | Taken, zwevende panelen, menu's, meldingen en het huisoverzicht |
 | `js/acties.js`, `js/aanwijzer.js`, `js/onderlaag.js` | Bewerken, downloaden, slepen en overtrekken |
 | `js/start.js` | Sneltoetsen, knoppen en opstarten; wordt als laatste geladen |
@@ -58,7 +58,7 @@ python -m http.server 5173 --bind 127.0.0.1
 
 Open daarna http://localhost:5173/plattegrond.html.
 
-Lokaal en op GitHub Pages staat alles in de browser zelf (localStorage, en IndexedDB voor een onderlaag). Je plattegronden gaan niet naar een server. Op claude.ai gebruikt de planner de opslag van het artifact. Alleen de adviesknop heeft claude.ai nodig (`window.claude`).
+Lokaal en op GitHub Pages staat alles in de browser zelf (localStorage, en IndexedDB voor een onderlaag). Je plattegronden gaan niet naar een server. Op claude.ai gebruikt de planner de opslag van het artifact. De app gebruikt geen AI: alle meldingen en schattingen zijn gewoon rekenwerk.
 
 ## Tests
 

@@ -12,15 +12,15 @@ test("back-up: heen en terug blijft gelijk", () => {
     vastePunten: [{ id: "k", type: "kolom", naam: "Kolom", x: 100, y: 120, w: 30, d: 30 }, { id: "s", type: "stopcontact", naam: "Stopcontact", wand: 1, pos: 40 }, { id: "z", type: "schuin", naam: "Schuin", wand: 0, pos: 0, breedte: 200, diepte: 100, hoogte: 120 }],
     wandObjecten: [{ id: "w", type: "tv", naam: "Tv", wand: 0, breedte: 123, hoogte: 71, z: 100, pos: 10, kleur: "#3A3A38" }], maten: [{ id: "m", a: [0, 0], b: [100, 50] }],
     varianten: [{ id: "a", naam: "Variant A", items: [{ id: "i1", type: "bank", naam: "Bank <b>", w: 220, d: 95, h: 85, cx: 200, cy: 100, rot: 15, kleur: "#7C7F4E", prijs: 799.5, prioriteit: "heb ik", winkel: "X", link: "https://example.com/a" }, { id: "i2", type: "lamp", naam: "Hanglamp", w: 45, d: 45, cx: 100, cy: 100, rot: 0, lamp: "hang", lumen: 1000, soort: "sfeer", kelvin: 2700, dimbaar: true }] },
-      { id: "b", naam: "Leeg", items: [], advies: { tekst: "Prima", datum: "2026-12-01T10:00:00.000Z" } }], actief: "b" };
-  const uit = kaal(laadSchoon(bestand([{ id: "keuken", label: "Kook & eet", soort: "keuken", tekening }], { budgetMin: 10, budgetMax: 99, profiel: { stijl: "Licht" } })));
+      { id: "b", naam: "Leeg", items: [] }], actief: "b" };
+  const uit = kaal(laadSchoon(bestand([{ id: "keuken", label: "Kook & eet", soort: "keuken", tekening }], { budgetMin: 10, budgetMax: 99 })));
   assert.deepEqual(uit.tekeningen.keuken, tekening); assert.deepEqual(uit.huis.kamers, [{ id: "keuken", label: "Kook & eet", soort: "keuken" }]);
-  assert.equal(uit.huis.budgetMax, 99); assert.deepEqual(uit.huis.profiel, { stijl: "Licht" });
+  assert.equal(uit.huis.budgetMax, 99);
 });
 test("back-up: vreemde waarden komen er niet doorheen", () => {
   const vorm = [[0, 0], [500, 0], [500, 400], [0, 400]];
   const uit = kaal(laadSchoon(bestand([{ id: "constructor", label: "X", soort: "toString", onderlaag: "https://example.com/spion.png", tekening: { vorm, hoogte: "<img src=x>", vloer: "url(https://example.com)", onderlaag: { asset: "../geheim", x: 0 },
-    openingen: [{ id: '"><x', type: "deur", wand: 99, pos: "veel", breedte: 1e9 }], vastePunten: [{ type: "__proto__" }, { type: "onzin" }], varianten: [{ id: "a", items: [{ type: "constructor", w: -5, d: null, link: "javascript:alert(1)", kleur: "red", extra: 1 }], advies: { tekst: "x", datum: "nooit" } }] } }])));
+    openingen: [{ id: '"><x', type: "deur", wand: 99, pos: "veel", breedte: 1e9 }], vastePunten: [{ type: "__proto__" }, { type: "onzin" }], varianten: [{ id: "a", items: [{ type: "constructor", w: -5, d: null, link: "javascript:alert(1)", kleur: "red", extra: 1 }], advies: { tekst: "oud", datum: "2026-12-01T10:00:00.000Z" } }] } }])));
   const k = uit.huis.kamers[0], t = uit.tekeningen[k.id], it = t.varianten[0].items[0];
   assert.match(k.id, /^k[a-z0-9]+$/); assert.equal(k.soort, "anders"); assert.equal(t.hoogte, 260); assert.equal(t.vloer, ""); assert.equal(t.onderlaag.asset, null); assert.deepEqual(uit.onderlagen, {});
   assert.equal(t.openingen[0].wand, 0); assert.equal(t.openingen[0].breedte, 500); assert.match(t.openingen[0].id, /^[a-z0-9]+$/); assert.equal(t.vastePunten.length, 0);
@@ -47,6 +47,6 @@ test("sluiten: openstaande wijzigingen worden meteen weggeschreven", () => {
   go('db = lokaleDb(); huisGeladen = true; state.keuken.hoogte = 311; dirty.keuken = 1; huis.budgetMax = 77; huisDirty = 1; bewaarNu();');
   assert.equal(JSON.parse(ls.getItem("plattegrond-planner/keuken")).hoogte, 311); assert.equal(JSON.parse(ls.getItem("plattegrond-planner/huis")).budgetMax, 77); assert.equal(ls.getItem("plattegrond-planner/woonkamer"), null);
 });
-test("geen privégegevens in de code: profiel en budget beginnen leeg", () => {
-  assert.equal(run("huis.budgetMax"), 0); assert.deepEqual(kaal(run("huis.profiel")), {});
+test("geen privégegevens in de code: budget begint leeg", () => {
+  assert.equal(run("huis.budgetMax"), 0); assert.equal(run("huis.profiel"), undefined);
 });

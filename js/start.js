@@ -51,8 +51,8 @@ window.addEventListener("hashchange", naarHash);
 buildLib(); resetHist(cur); naarHash();
 (async () => {
   const t = setTimeout(() => setStatus("Opgeslagen plattegronden nog niet bereikbaar. Je kunt al tekenen.", true), 10000);
-  const [d, s, dl, as] = !window.claude ? [] : await Promise.all([window.claude.use("db"), window.claude.use("sample"), window.claude.use("downloads"), window.claude.use("assets")]);
-  db = d || lokaleDb(); sample = s || null; downloads = dl || null; assets = d ? as : db ? lokaleAssets : null; renderProps();
+  const [d, dl, as] = !window.claude ? [] : await Promise.all([window.claude.use("db"), window.claude.use("downloads"), window.claude.use("assets")]);
+  db = d || lokaleDb(); downloads = dl || null; assets = d ? as : db ? lokaleAssets : null; renderProps();
   if (!db) { clearTimeout(t); setStatus(GEEN_OPSLAG, true); return; }
   if (db.lokaal) { laadEigenLokaal(); window.addEventListener("pagehide", bewaarNu); document.addEventListener("visibilitychange", () => { if (document.hidden) bewaarNu(); }); }
   const gevraagd = location.hash.slice(1);

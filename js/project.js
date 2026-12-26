@@ -39,7 +39,6 @@ function schoneKamer(r) {
   if (isObj(o)) uit.onderlaag = { asset: null, x: plek(o.x) ?? 0, y: plek(o.y) ?? 0, pw: getal(o.pw, 1, 30000, 1000), ph: getal(o.ph, 1, 30000, 1000), cmPerPx: getal(o.cmPerPx, 1e-4, 1000, 1), doorzicht: getal(o.doorzicht, 0.1, 1, 0.6), zichtbaar: o.zichtbaar !== false };
   const vs = lijst(r.varianten, 6).map((v, i) => {
     const nv = { id: idOk(v.id), naam: tekst(v.naam) || "Variant " + String.fromCharCode(65 + i), items: lijst(v.items, 500).map(it => ({ ...schoonMeubel(it), cx: plek(it.cx) ?? 0, cy: plek(it.cy) ?? 0, rot: getal(it.rot, 0, 360, 0) })) };
-    if (isObj(v.advies) && typeof v.advies.tekst === "string" && !Number.isNaN(Date.parse(v.advies.datum))) nv.advies = { tekst: tekst(v.advies.tekst, 20000), datum: new Date(v.advies.datum).toISOString() };
     return nv;
   });
   if (vs.length) uit.varianten = vs; uit.actief = uit.varianten.some(v => v.id === r.actief) ? r.actief : uit.varianten[0].id;
@@ -56,8 +55,7 @@ function schoonProject(p) {
     if (tekeningen[id].onderlaag && typeof k.onderlaag === "string" && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(k.onderlaag)) onderlagen[id] = k.onderlaag;
   });
   if (!kamers.length) throw new Error("Er staan geen kamers in deze back-up.");
-  const pr = isObj(bron.profiel) ? bron.profiel : {}, profiel = {}; PROFIEL.forEach(([k]) => { if (tekst(pr[k])) profiel[k] = tekst(pr[k], 300); });
-  return { huis: { budgetMin: getal(bron.budgetMin, 0, 1e8, 0), budgetMax: getal(bron.budgetMax, 0, 1e8, 0), profiel, eigen: lijst(bron.eigen, 100).map(schoonMeubel), kamers }, tekeningen, onderlagen };
+  return { huis: { budgetMin: getal(bron.budgetMin, 0, 1e8, 0), budgetMax: getal(bron.budgetMax, 0, 1e8, 0), eigen: lijst(bron.eigen, 100).map(schoonMeubel), kamers }, tekeningen, onderlagen };
 }
 
 const naarDataUrl = blob => new Promise((ok, fout) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => fout(r.error); r.readAsDataURL(blob); });
@@ -69,8 +67,8 @@ async function maakProject() {
     if (o) { try { const a = o.asset, blob = isLokaalBeeld(a) ? await beelden.haal(a) : await (await fetch(onderlaagUrl[r.id] || "/_blob/" + a)).blob(); k.onderlaag = await naarDataUrl(blob); } catch (_) { gemist++; } }
     kamers.push(k);
   }
-  const { budgetMin, budgetMax, eigen, profiel } = huis;
-  return { gemist, project: { app: PROJECT_APP, versie: 1, gemaakt: new Date().toISOString(), huis: { budgetMin, budgetMax, eigen, profiel }, kamers } };
+  const { budgetMin, budgetMax, eigen } = huis;
+  return { gemist, project: { app: PROJECT_APP, versie: 1, gemaakt: new Date().toISOString(), huis: { budgetMin, budgetMax, eigen }, kamers } };
 }
 async function exportProject() {
   const { project, gemist } = await maakProject();
@@ -106,7 +104,7 @@ function renderBestand() {
   put(h("h2", { text: "Back-up en delen" }),
     h("p", { class: "hint", text: db?.lokaal ? "Je plattegronden staan alleen in deze browser, op dit apparaat. Wis je je browsergegevens, dan zijn ze weg. Bewaar daarom af en toe een back-up." : "Bewaar je plattegronden in een bestand, of open een eerder bewaard bestand." }),
     h("button", { class: "btn primary", type: "button", text: "Back-up downloaden", onclick: exportProject }),
-    h("p", { class: "hint", text: "In het bestand staan alle kamers, prijzen, je budget, je eigen meubels en wat je over je huis hebt ingevuld. Let daarop als je het deelt." }),
+    h("p", { class: "hint", text: "In het bestand staan alle kamers, prijzen, je budget en je eigen meubels. Let daarop als je het deelt." }),
     h("h3", { text: "Back-up openen" }), h("label", { for: "p-project", text: "Kies een bestand (.json)" }), file,
     openFout ? h("p", { class: "hint", role: "alert", style: "color:var(--warn)", text: openFout }) : null,
     teOpenen ? h("div", { class: "field" },

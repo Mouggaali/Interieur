@@ -4,14 +4,14 @@
 const uid = () => Math.random().toString(36).slice(2, 9);
 const fresh = () => ({ schema: 2, vorm: rect(500, 400), hoogte: 260, vloer: "", windrichting: "", openingen: [], vastePunten: [], wandObjecten: [], maten: [], onderlaag: null, varianten: [{ id: "a", naam: "Variant A", items: [] }], actief: "a", voorbeeld: true });
 const state = {}; ROOMS.forEach(r => state[r.id] = fresh());
-let huis = { budgetMin: 0, budgetMax: 0, eigen: [], profiel: {} };
+let huis = { budgetMin: 0, budgetMax: 0, eigen: [] };
 const kamer = (id = cur) => ROOMS.find(r => r.id === id);
 let cur = "woonkamer", sel = null, mode = "in", panel = "auto", comparing = false;
 /* scherm: "huis" (overzicht) of "teken"; taak bepaalt het linkerpaneel; is3d is alleen een andere blik op dezelfde kamer. */
 let scherm = "huis", taak = "meubels", is3d = false;
-let db = null, sample = null, downloads = null, readOnly = false;
+let db = null, downloads = null, readOnly = false;
 const dirty = {}, timers = {}, chains = {}, lastLocal = {}, hist = {}, views = {};
-let dragging = null, adviceCtl = null, adviceLive = null;
+let dragging = null;
 let measuring = false, tempMeasure = null, elev = null, view3d = 0, assets = null;
 let trace = { tool: null, pts: [], hover: null, cal: null };
 const onderlaagUrl = {};
